@@ -7,9 +7,11 @@ import { toast } from "sonner";
 import { SaveFontFile, FONT_FILE_FAMILY } from "../../../utils/fonts/FontFile.ts";
 import { INTERFACE_DESIGNS, VVERTAX_YOU_PALETTES, normalizeVvertaxYouPalette, type InterfaceDesign } from "../../../utils/InterfaceDesign.ts";
 import { CustomPaletteColor } from "./CustomPaletteColor.tsx";
+import { $coverThemeColor } from "../../../utils/CoverTheme.ts";
 import {
   $settingsDesign,
   $vvertaxYouPalette,
+  $vvertaxYouCustomColor, $vvertaxYouSavedCover,
   $coverArtAnimation,
   $smoothSceneTransitions,
   $allowHidingSettings,
@@ -32,6 +34,9 @@ const bgModeOptions = ["default", "legacy", "auto", "artistHeader", "coverArt", 
 const bgModeLabels = ["Default", "Legacy", "Auto", "Artist Header", "Cover Art", "Color", "None (Transparent)"];
 const designDescription = "Choose the style of Spicy Lyrics windows and controls.";
 const paletteDescription = "Choose the color palette for vvertax You.";
+const fontPresets = ["Geist", "Inter", "Bricolage Grotesque", "Poppins", "Google Sans", "Spotify Mix", "Segoe UI", "Arial", "Georgia", "Verdana", "Trebuchet MS"];
+const fontOptions = [...fontPresets, FONT_FILE_FAMILY, "custom"];
+const fontLabels = [...fontPresets, "From a File", "Custom system font"];
 
 interface Props {
   showSectionTitle?: boolean;
@@ -44,6 +49,7 @@ export default function AppearanceSection({ query, sectionFilter, showHidden = f
   const revealedSetting = useRevealedContext(RevealedSettingContext);
   const settingsDesign = useStore($settingsDesign);
   const palette = normalizeVvertaxYouPalette(useStore($vvertaxYouPalette));
+  const coverThemeColor = useStore($coverThemeColor);
   const coverArtAnimation = useStore($coverArtAnimation);
   const showDesign = sectionFilter !== "Background" && !showHidden;
   const designMatches = showDesign && matches(query, "Interface Design", designDescription);
@@ -88,6 +94,14 @@ export default function AppearanceSection({ query, sectionFilter, showHidden = f
         <Select label="Color Palette" value={palette} options={Object.keys(VVERTAX_YOU_PALETTES)} labels={Object.values(VVERTAX_YOU_PALETTES)} onChange={value => $vvertaxYouPalette.set(normalizeVvertaxYouPalette(value))} />
       </Row>}
       {paletteMatches && palette === "custom" && <Row label="Palette color" description="Generate the interface colors from one HEX color." stacked><CustomPaletteColor /></Row>}
+      {paletteMatches && palette === "cover" && <Row label="Cover art color" description="Follow the current track’s cover art. Saving uses this color as your custom palette.">
+        <button className="sl-sp-btn" type="button" disabled={!coverThemeColor} onClick={() => {
+          if (!coverThemeColor) return;
+          $vvertaxYouSavedCover.set(coverThemeColor);
+          $vvertaxYouCustomColor.set(coverThemeColor.accent);
+          $vvertaxYouPalette.set("custom");
+        }}>Save as custom palette</button>
+      </Row>}
       {scene && <Row settingId="appearance-scene-transitions" label="Smooth Track Transitions" description="Fade lyrics and song information when tracks change, alongside the background transition."><Toggle checked={smoothSceneTransitions} onChange={value => $smoothSceneTransitions.set(value)} /></Row>}
 
       {r3 && (
@@ -148,9 +162,9 @@ export default function AppearanceSection({ query, sectionFilter, showHidden = f
       )}
 
       {r2 && <Row settingId="appearance-font-preset" disabled={!customFontEnabled} disabledReason="Enable Use Custom Font to change this setting." label="Font Preset" description="Choose a preset (Geist, Inter, Bricolage and Poppins download online), enter an installed font name, or load a file.">
-        <Select value={['Geist', 'Inter', 'Bricolage Grotesque', 'Poppins', 'Spotify Mix', 'Segoe UI', 'Arial', 'Georgia', 'Verdana', 'Trebuchet MS', FONT_FILE_FAMILY].includes(customFont) ? customFont : 'custom'}
-          options={['Geist', 'Inter', 'Bricolage Grotesque', 'Poppins', 'Spotify Mix', 'Segoe UI', 'Arial', 'Georgia', 'Verdana', 'Trebuchet MS', FONT_FILE_FAMILY, 'custom']}
-          labels={['Geist', 'Inter', 'Bricolage Grotesque', 'Poppins', 'Spotify Mix', 'Segoe UI', 'Arial', 'Georgia', 'Verdana', 'Trebuchet MS', 'From a File', 'Custom system font']}
+        <Select value={fontOptions.includes(customFont) ? customFont : "custom"}
+          options={fontOptions}
+          labels={fontLabels}
           onChange={(value) => { if (value !== 'custom') $customFont.set(value); else $customFont.set(''); }} />
       </Row>}
       {r2 && <Row settingId="appearance-font-file" disabled={!customFontEnabled} disabledReason="Enable Use Custom Font to change this setting." label="Font File" description="TTF, OTF, WOFF or WOFF2. Saved locally for future sessions.">

@@ -1,4 +1,36 @@
+@font-face {
+  font-family: "Google Sans";
+  src: url("https://lrc.vvrtx.lol/font/googlesans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root[data-sl-design="vvertax-you"] {
+  --you-font: "Google Sans", system-ui, sans-serif;
+}
+
 /* Material 3 grey roles and shape scale adapted from tokens.css and material.css. */
+@property --you-surface { syntax: "<color>"; inherits: true; initial-value: #131313; }
+@property --you-container { syntax: "<color>"; inherits: true; initial-value: #1f1f1f; }
+@property --you-container-high { syntax: "<color>"; inherits: true; initial-value: #2a2a2a; }
+@property --you-text { syntax: "<color>"; inherits: true; initial-value: #e2e2e2; }
+@property --you-muted { syntax: "<color>"; inherits: true; initial-value: #c6c6c6; }
+@property --you-outline { syntax: "<color>"; inherits: true; initial-value: #919191; }
+@property --you-divider { syntax: "<color>"; inherits: true; initial-value: #474747; }
+@property --you-primary { syntax: "<color>"; inherits: true; initial-value: #c6c6c6; }
+@property --you-on-primary { syntax: "<color>"; inherits: true; initial-value: #303030; }
+@property --you-tonal { syntax: "<color>"; inherits: true; initial-value: #474747; }
+@property --you-on-tonal { syntax: "<color>"; inherits: true; initial-value: #e2e2e2; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-sl-design="vvertax-you"][data-sl-palette="cover"] {
+    transition-property: --you-surface, --you-container, --you-container-high, --you-text, --you-muted,
+      --you-outline, --you-divider, --you-primary, --you-on-primary, --you-tonal, --you-on-tonal;
+    transition-duration: 420ms;
+    transition-timing-function: ease-in-out;
+  }
+}
+
 :root[data-sl-design="vvertax-you"] {
   --you-surface: #131313;
   --you-container: #1f1f1f;
@@ -58,7 +90,7 @@
 }
 
 :root[data-sl-design="vvertax-you"] {
-  :is(.sl-notice-overlay .sl-notice, [data-sonner-toast].sl-update-toast[data-styled="true"]) {
+  .sl-notice-overlay .sl-notice {
     --sl-field: var(--you-container-high);
     --sl-field-deep: var(--you-container-high);
     --sl-ink: var(--you-text);
@@ -67,16 +99,13 @@
     --sl-cta-ink: var(--you-on-primary);
     --sl-tint: color-mix(in oklab, var(--you-primary) 24%, transparent);
     color-scheme: var(--you-scheme);
-  }
-
-  .sl-notice-overlay .sl-notice {
     border-color: var(--you-divider);
     border-radius: 28px;
     background: var(--sl-field);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: 0 12px 36px rgb(0 0 0 / .25);
-    font-family: system-ui, sans-serif;
+    font-family: var(--you-font);
   }
 
   .sl-notice .sl-notice-brand { color: var(--you-primary); }
@@ -90,6 +119,26 @@
     background: var(--you-container);
     border-color: var(--you-divider);
     border-radius: 16px;
+  }
+
+  .sl-toaster[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled="true"] {
+    --sl-ink: var(--you-text);
+    --sl-ink-muted: var(--you-muted);
+    --sl-cta: var(--you-primary);
+    --sl-cta-ink: var(--you-on-primary);
+    color-scheme: var(--you-scheme);
+    border-color: var(--you-divider);
+    border-radius: 16px;
+    background: var(--you-container-high);
+    box-shadow: 0 8px 24px rgb(0 0 0 / .22);
+    font-family: var(--you-font);
+
+    [data-icon] { color: var(--you-primary); }
+    :is([data-button], [data-close-button]) { border-radius: 999px; }
+    [data-action]:hover {
+      background-color: color-mix(in oklab, var(--you-primary), var(--you-on-primary) 10%);
+    }
+    :is([data-button], [data-close-button]):focus-visible { outline-color: var(--you-primary); }
   }
 
   .sl-sp-custom-palette small { display:block; margin-top:6px; color:var(--you-muted); }
@@ -123,7 +172,7 @@
   .sl-sp-hex-field input {
     box-sizing:content-box; width:7.5ch; min-width:0; padding:0;
     border:0; background:transparent; color:var(--you-text);
-    font:600 14px system-ui,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.06em;
+    font:600 14px var(--you-font); font-variant-numeric:tabular-nums; letter-spacing:.06em;
   }
   sl-generic-modal.SpicyLyricsModal .sl-modal .sl-sp-hex-field input:focus-visible { outline:0; }
   .sl-sp-color-field > .sl-sp-copy-color { min-width:34px; }
@@ -219,7 +268,7 @@
     --ry-line-strong: var(--you-outline);
     --ry-surface: var(--you-container);
     --ry-surface-2: var(--you-container-high);
-    --ry-font: system-ui, sans-serif;
+    --ry-font: var(--you-font);
     --ry-display: var(--ry-font);
   }
 
@@ -354,6 +403,11 @@
   .vv-review-dialog.vv-review-workspace {
     scrollbar-color: var(--you-outline) transparent;
 
+    &::before {
+      background: var(--you-primary);
+      mask: var(--vv-review-emblem) right -130px top -150px / 420px auto no-repeat;
+    }
+
     :is(.vv-review-body, .vv-review-line-list, .vv-review-problems) { scrollbar-color: var(--you-outline) transparent; }
     .vv-review-line-list::-webkit-scrollbar-thumb { background: var(--you-outline); }
     :is(.vv-review-line-list, .vv-review-actions, .vv-review-problems[open] > summary,
@@ -385,49 +439,56 @@
         .vv-review-note-delete:hover:enabled) { background: var(--you-state); }
   }
 
-  .vv-review-dialog.vv-author-dialog {
-    overflow: hidden auto;
-    border-color: var(--you-divider);
-    border-radius: 28px;
-    background: var(--you-container);
-    color: var(--you-text);
-    color-scheme: var(--you-scheme);
-    font-family: system-ui, sans-serif;
+  .vv-author-overlay { background: rgb(0 0 0 / .55); }
 
-    :is(.vv-author-emblem, .vv-author-search-watermark) { color: var(--you-primary); }
-    header h2 { font-weight: 600; }
-    header > button {
-      border: 0;
+  .vv-author-profile {
+    border-radius: 28px;
+    scrollbar-color: var(--you-outline) transparent;
+
+    &::before {
+      background: var(--you-primary);
+      mask: var(--vv-author-profile-emblem) right -130px top -150px / 420px auto no-repeat;
+      opacity: .42;
+    }
+    .vv-author-brand { color: var(--you-primary); }
+    .vv-author-card {
+      background: var(--you-container-high);
+      border-color: var(--you-divider);
+      border-radius: 20px;
+    }
+    .vv-author-avatar {
       background: var(--you-tonal);
+      border-color: var(--you-divider);
       color: var(--you-on-tonal);
     }
-    header > button:hover { background: var(--you-container-high); }
-    form input {
-      border-color: var(--you-outline);
-      background: var(--you-container-high);
-      color: var(--you-text);
-    }
-    form input::placeholder { color: var(--you-muted); }
-    form input:focus { border-color: transparent; }
-    :is(form button, .vv-author-card .vv-author-open) {
+    .vv-author-identity h3 { color: var(--you-text); }
+    :is(.vv-author-identity span, .vv-author-card p) { color: var(--you-muted); }
+    .vv-author-card p { border-color: var(--you-divider); }
+    .vv-author-open {
+      align-items: center;
+      min-height: 40px;
+      box-sizing: border-box;
+      border: 0;
+      border-radius: 999px;
       background: var(--you-primary);
       color: var(--you-on-primary);
+      text-decoration: none;
     }
-    :is(form button, .vv-author-card .vv-author-open):hover {
+    .vv-author-open:hover {
       background: color-mix(in oklab, var(--you-primary), var(--you-on-primary) 12%);
+      text-decoration: none;
     }
-    :is(p[role="status"], .vv-author-identity span, .vv-author-card p) { color: var(--you-muted); }
-    .vv-author-retirement, .vv-author-avatar {
+    .vv-author-close {
+      width: 36px;
+      height: 36px;
       background: var(--you-tonal);
       color: var(--you-on-tonal);
     }
-    .vv-author-card { background: var(--you-container-high); border-color: var(--you-divider); }
-    .vv-author-results:not(:empty) { margin-top: 12px; }
+    .vv-author-close:hover { background: var(--you-state); }
 
     @media (max-width: 520px) {
-      form { flex-direction: column; align-items: stretch; }
-      form input { flex: none; }
-      form button { align-self: flex-start; }
+      padding: 20px;
+      .vv-author-card { padding: 16px; }
     }
   }
 
@@ -470,6 +531,30 @@
       &:disabled {
         --you-control-fill: var(--you-container);
         --you-control-ink: color-mix(in oklab, var(--you-muted) 55%, var(--you-container));
+      }
+    }
+  }
+
+  #SpicyLyricsPage .ContentBox > .ViewSwitch {
+    background: var(--you-container-high);
+    color: var(--you-text);
+    box-shadow: inset 0 0 0 1px var(--you-outline);
+    backdrop-filter: none;
+
+    .ViewSwitchThumb {
+      --KnockoutOpacity: 1;
+      background: var(--you-on-primary);
+
+      > svg > rect { fill: var(--you-primary); }
+    }
+    .ViewSwitchOption:focus-visible {
+      outline-color: var(--you-primary);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .ViewSwitchOption[aria-checked="false"]:hover { background: var(--you-state); }
+      .ViewSwitchOption[aria-checked="false"]:hover ~ .ViewSwitchGlyph { color: var(--you-text); }
+      .ViewSwitchOption[aria-checked="true"]:hover ~ .ViewSwitchThumb > svg > rect {
+        fill: color-mix(in oklab, var(--you-primary), var(--you-on-primary) 10%);
       }
     }
   }
@@ -524,6 +609,17 @@
     .vv-quote-option input[type="checkbox"]:checked::before { background: var(--you-on-primary); }
   }
 
+  .vv-scene-editor {
+    font-family: var(--you-font);
+    :is(input, select, option, button) {
+      background: var(--you-container-high);
+      color: var(--you-text);
+      border-color: var(--you-divider);
+    }
+    .vv-scene-preview button { background: var(--you-tonal); color: var(--you-on-tonal); border-color: var(--you-outline); }
+    button:hover:enabled { background: var(--you-state); }
+  }
+
   :is(sl-generic-modal.SpicyLyricsModal, .vv-quote-dialog, .vv-review-dialog, .vv-author-profile,
       .vv-line-menu, #SpicyLyricsPage > .sl-fork-menu, .sl-sp-filter-menu)
       :is(button, a, input, select, textarea, summary, [tabindex]):where(:not(.sl-sp-search)):focus-visible {
@@ -551,8 +647,6 @@
     --subtitle-you-pending:#969696;
     --subtitle-you-next:#a6a6a6;
   }
-
-  .vv-review-dialog.vv-review-workspace::before { filter: grayscale(1); }
 
   sl-generic-modal.SpicyLyricsModal .sl-modal.slmodal-settingsPanel .sl-modal-header h1::before {
     filter: grayscale(1);

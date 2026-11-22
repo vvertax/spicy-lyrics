@@ -30,12 +30,13 @@ test("quote selection follows the timed source index, skips empty rows and honor
   assert.equal(quoteSelection(data, 5100)[0].index, 1);
 });
 
-test("video clip preserves timing and enforces the duration limit across gaps", () => {
+test("video clip preserves timing across gaps longer than a minute", () => {
   const clip = makeQuoteVideoClip(data, [1, 2]);
   assert.deepEqual([clip.start, clip.end], [3000, 8000]);
   assert.deepEqual(clip.lyrics.Content[1].Lead.Syllables.map(part => [part.Text, part.StartTime]), [["Re", 6], ["peated", 6.2], ["chorus", 6.5]]);
-  assert.equal(makeQuoteVideoClip(data, [1, 3]), null);
-  assert.equal(makeQuoteVideoClip(data, [2, 3]), null);
+  const extended = makeQuoteVideoClip(data, [1, 3]);
+  assert.deepEqual([extended.start, extended.end], [3000, 71000]);
+  assert.deepEqual(extended.lyrics.Content.map(row => row.Text), ["Repeated chorus", "• • •", "Far away"]);
   assert.equal(makeQuoteVideoClip({ ...data, Type: "Static" }, [1]), null);
 });
 
@@ -69,27 +70,21 @@ test("video quotes replace skipped lines with a timed interlude and add dots to 
   assert.deepEqual(makeQuoteVideoClip(lyrics, [0, 2]).lyrics.Content.map(row => row.Text), ["First", "Next"]);
 });
 
-test("video accepts 24 adjacent lines and bounds the selection to 60 seconds", () => {
-  const indices = Array.from({ length: 25 }, (_, index) => index);
+test("video clips accept more than 24 lines and more than 60 seconds", () => {
+  const indices = Array.from({ length: 48 }, (_, index) => index);
   const lyrics = { Type: "Line", Content: indices.map(index => ({
     Text: "Lyric " + index, StartTime: index * 2.5, EndTime: (index + 1) * 2.5,
   })) };
-  const selection = indices.slice(0, 24);
-  const clip = makeQuoteVideoClip(lyrics, selection);
-  assert.equal(clip.lyrics.Content.length, 24);
-  assert.equal(clip.end - clip.start, 60_000);
-  lyrics.Content[24].StartTime = 59;
-  lyrics.Content[24].EndTime = 60;
-  assert.equal(makeQuoteVideoClip(lyrics, indices), null);
-  lyrics.Content[23].EndTime = 60.01;
-  assert.equal(makeQuoteVideoClip(lyrics, selection), null);
+  const clip = makeQuoteVideoClip(lyrics, indices);
+  assert.equal(clip.lyrics.Content.length, 48);
+  assert.equal(clip.end - clip.start, 120_000);
 });
 
-test("quote timeline keeps markers ordered and within the source track and 60-second limit", () => {
+test("quote timeline keeps markers ordered and within the full source track", () => {
   assert.deepEqual(quoteVideoMarkerBounds({ start: 3000, end: 8000 }, "start", 10_000), [0, 7999]);
   assert.deepEqual(quoteVideoMarkerBounds({ start: 3000, end: 8000 }, "end", 10_000), [3001, 10_000]);
-  assert.deepEqual(quoteVideoMarkerBounds({ start: 30_000, end: 90_000 }, "start", 200_000), [30_000, 89_999]);
-  assert.deepEqual(quoteVideoMarkerBounds({ start: 30_000, end: 90_000 }, "end", 200_000), [30_001, 90_000]);
+  assert.deepEqual(quoteVideoMarkerBounds({ start: 30_000, end: 90_000 }, "start", 200_000), [0, 89_999]);
+  assert.deepEqual(quoteVideoMarkerBounds({ start: 30_000, end: 90_000 }, "end", 200_000), [30_001, 200_000]);
 });
 
 test("export chooses native MP4 first and offers WebM without MP4 support", () => {

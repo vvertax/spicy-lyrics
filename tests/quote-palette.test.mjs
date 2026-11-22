@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {transform} from 'esbuild';
 const {code}=await transform(readFileSync(new URL('../src/components/Utils/QuotePalette.ts',import.meta.url),'utf8'),{loader:'ts',format:'esm'});
-const {coverAccent,coverGradient}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {coverAccent,coverGradient,videoCoverGradient}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const repeat=(color,count)=>Array.from({length:count},()=>color).flat();
 test('cyan accents survive a larger grey background',()=>{
  const [r,g,b]=coverAccent([...repeat([180,190,190,255],80),...repeat([20,190,255,255],20)]);
@@ -36,4 +36,19 @@ test('light cyan covers retain blue in the darker gradient stop',()=>{
 test('large muted green surfaces outweigh small saturated skin and metal details',()=>{
  const [r,g,b]=coverAccent([...repeat([140,160,148,255],80),...repeat([140,90,45,255],10),...repeat([20,40,120,255],5),...repeat([8,8,8,255],5)]);
  assert.ok(g>r&&g>b,`Expected green, received ${[r,g,b]}`);
+});
+
+test('video gradients use a distinct secondary cover hue when present', () => {
+ const pixels = new Uint8ClampedArray([...repeat([180,20,32,255],80),...repeat([38,30,148,255],20)]);
+ const [top,bottom] = videoCoverGradient(pixels,coverAccent(pixels));
+ assert.ok(top[0] > top[2] + 45);
+ assert.ok(bottom[2] > bottom[0] + 25);
+});
+
+test('monochromatic video covers keep visibly different gradient stops', () => {
+ for (const color of [[80,8,22,255],[20,20,20,255],[0,0,0,255]]) {
+  const pixels = new Uint8ClampedArray(repeat(color,100));
+  const [top,bottom] = videoCoverGradient(pixels,coverAccent(pixels));
+  assert.ok(Math.max(...top) - Math.max(...bottom) >= 40);
+ }
 });

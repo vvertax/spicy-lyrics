@@ -40,3 +40,40 @@ export function coverGradient(pixels:ArrayLike<number>){
   const bottom=base.map((value,index)=>Math.round((value*.16)*(1-colorShare)+(chroma[index]*.32)*colorShare+5));
   return {accent,background:[top,bottom]};
 }
+
+/** A video gradient uses a second cover hue when it occupies a meaningful part of the artwork. */
+export function secondaryCoverAccent(pixels: Uint8ClampedArray, accent: number[]): number[] | null {
+  const chroma = ([r, g, b]: number[]) => [2 * r - g - b, Math.sqrt(3) * (g - b)];
+  const [a, b] = chroma(accent);
+  const accentLength = Math.hypot(a, b);
+  const secondary = new Uint8ClampedArray(pixels.length);
+  let visible = 0;
+  let alternate = 0;
+  for (let offset = 0; offset + 3 < pixels.length; offset += 4) {
+    const alpha = pixels[offset + 3];
+    if (alpha < 128) continue;
+    visible++;
+    const rgb = [pixels[offset], pixels[offset + 1], pixels[offset + 2]];
+    const [x, y] = chroma(rgb);
+    const length = Math.hypot(x, y);
+    if (accentLength < 24 || length < 32 || Math.max(...rgb) < 35 || a * x + b * y > .75 * accentLength * length) continue;
+    secondary.set([...rgb, alpha], offset);
+    alternate++;
+  }
+
+  return alternate >= Math.max(8, visible * .08) ? coverAccent(secondary) : null;
+}
+
+export function videoCoverGradient(pixels: Uint8ClampedArray, accent: number[]): number[][] {
+  const secondary = secondaryCoverAccent(pixels, accent);
+  const scaleTo = (rgb: number[], peak: number, floor: number) => {
+    const brightest = Math.max(...rgb, 1);
+    return rgb.map(channel => Math.round(floor + (peak - floor) * channel / brightest));
+  };
+  const accentPeak = Math.max(...accent);
+  const top = accentPeak < 1 ? [75, 75, 75] : scaleTo(accent, Math.max(75, Math.min(125, accentPeak * .62)), 9);
+  const bottom = secondary
+    ? scaleTo(secondary, 60, 7)
+    : accent.map(channel => Math.round(9 + channel * .09));
+  return [top, bottom];
+}

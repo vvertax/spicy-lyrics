@@ -145,8 +145,12 @@ export function ApplyIsByCommunity(data: any, LyricsContainer: HTMLElement): voi
     return cleanUsername ?? cleanDisplayName;
   };
 
-  for (const person of [data.TTMLUploadMetadata?.Maker, data.TTMLUploadMetadata?.Uploader]) {
-    if (person?.id && typeof person.username === "string") rememberAuthor({ id: person.id, username: person.username, avatar: person.avatar, displayName: person.displayName ?? person.display_name ?? person.globalName ?? person.global_name });
+  for (const role of ["Maker", "Uploader"] as const) {
+    const person = data.TTMLUploadMetadata?.[role];
+    if (!person?.id || typeof person.username !== "string") continue;
+    const profile = { id: String(person.id), username: person.username, avatar: person.avatar,
+      displayName: person.displayName ?? person.display_name ?? person.globalName ?? person.global_name };
+    rememberAuthor(profile);
   }
   const makerDisplayName = data.TTMLUploadMetadata?.Maker?.displayName ?? data.TTMLUploadMetadata?.Maker?.display_name ?? data.TTMLUploadMetadata?.Maker?.globalName ?? data.TTMLUploadMetadata?.Maker?.global_name;
   const makerUsername = preferredProfileName(data.TTMLUploadMetadata?.Maker?.username, makerDisplayName);

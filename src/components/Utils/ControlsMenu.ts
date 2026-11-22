@@ -18,7 +18,11 @@ import { ParseTTML } from "../../utils/Lyrics/manager/parseTTML.ts";
 import { ProcessLyrics } from "../../utils/Lyrics/ProcessLyrics.ts";
 import ApplyLyrics from "../../utils/Lyrics/Global/Applyer.ts";
 import { toast } from "sonner";
+import { bindLocalCanvas } from "../DynamicBG/LocalCanvas.ts";
+import { bindSceneLayouts } from "./SceneLayouts.ts";
+import { $experiment } from "../../utils/experiments.ts";
 
+const QUICK_CONTROLS_REVEAL_DISTANCE = 40;
 let cleanup: (() => void) | undefined;
 export function BuildControlsMenu(controls: HTMLElement, page: HTMLElement) {
   cleanup?.();
@@ -78,6 +82,28 @@ export function BuildControlsMenu(controls: HTMLElement, page: HTMLElement) {
   subtitles.onclick = () => $subtitlesEnabled.set(!$subtitlesEnabled.get());
   CreativeMenuRows(menu, page, addRow);
   AddReviewMenuRows(menu, addRow);
+  let sceneLayouts: ReturnType<typeof bindSceneLayouts> | undefined;
+  const sceneButton = doc.createElement("button");
+  sceneButton.type = "button";
+  sceneButton.innerHTML = Icons.SubtitleLayout;
+  addRow(sceneButton, "Scene designer");
+  sceneButton.onclick = () => sceneLayouts?.open();
+  const localCanvas = bindLocalCanvas(page);
+  const canvasButton = doc.createElement("button");
+  canvasButton.type = "button";
+  canvasButton.innerHTML = Icons.CoverOnly;
+  addRow(canvasButton, "Custom Canvas");
+  canvasButton.onclick = () => { void localCanvas.open(); };
+  const stopSceneDesigner = $experiment("sceneDesigner").subscribe(enabled => {
+    if (enabled) {
+      sceneLayouts ??= bindSceneLayouts(page);
+      canvasButton.before(sceneButton);
+    } else {
+      sceneButton.remove();
+      sceneLayouts?.destroy();
+      sceneLayouts = undefined;
+    }
+  });
   // Keep the screenshot's primary controls first, and settings/close last.
   const order = ['CinemaView', 'NowBarToggle'];
   order.forEach((id, index) => { const item = menu.querySelector('#' + id); if (item) menu.insertBefore(item, menu.children[index] ?? null); });
@@ -138,6 +164,39 @@ export function BuildControlsMenu(controls: HTMLElement, page: HTMLElement) {
   exitFullscreen.setAttribute('aria-label', 'Exit Fullscreen'); exitFullscreen.title = 'Exit Fullscreen';
   exitFullscreen.onclick = () => { close(); void Fullscreen.Close(); };
   controls.classList.add('sl-fork-controls'); controls.append(exitFullscreen, toggle);
+  const proximity = new AbortController();
+  let proximityFrame = 0;
+  let pointerX = 0;
+  let pointerY = 0;
+
+  const resetProximity = () => {
+    win.cancelAnimationFrame(proximityFrame);
+    proximityFrame = 0;
+    delete controls.dataset.pointerNear;
+  };
+  const trackControlPointer = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return;
+    delete controls.dataset.touchControls;
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    if (proximityFrame) return;
+    proximityFrame = win.requestAnimationFrame(() => {
+      proximityFrame = 0;
+      const { left, right, top, bottom, width, height } = controls.getBoundingClientRect();
+      const dx = Math.max(left - pointerX, 0, pointerX - right);
+      const dy = Math.max(top - pointerY, 0, pointerY - bottom);
+      controls.toggleAttribute('data-pointer-near', width > 0 && height > 0 && Math.hypot(dx, dy) <= QUICK_CONTROLS_REVEAL_DISTANCE);
+    });
+  };
+  const proximityOptions = { signal: proximity.signal, passive: true };
+  page.addEventListener('pointerenter', trackControlPointer, proximityOptions);
+  page.addEventListener('pointermove', trackControlPointer, proximityOptions);
+  page.addEventListener('pointerleave', resetProximity, proximityOptions);
+  page.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch') controls.dataset.touchControls = '';
+  }, proximityOptions);
+  win.addEventListener('blur', resetProximity, proximityOptions);
+  win.addEventListener('resize', resetProximity, proximityOptions);
   // A top-layer sibling can blur the page instead of the fading toolbar's backdrop root.
   if (typeof menu.showPopover === 'function') menu.popover = 'manual';
   page.append(menu);
@@ -296,5 +355,5 @@ export function BuildControlsMenu(controls: HTMLElement, page: HTMLElement) {
   doc.addEventListener('pointerdown', outside); doc.addEventListener('keydown', keys, true);
   const observer = new MutationObserver(() => { if (!controls.isConnected) cleanup?.(); });
   observer.observe(doc.body, { childList: true, subtree: true });
-  cleanup = () => { stopDrag(); unbindExtras(); stopSubtitleVisible(); unbindDrop();unbindLines();unsubscribeQuick();unsubscribeOrder(); pressedObserver.disconnect(); doc.removeEventListener('keydown', shortcuts); close(); page.removeEventListener('pointerleave', leaveLyrics); menu.removeEventListener('pointerleave', leaveLyrics); menu.remove(); win.removeEventListener('resize', closeOnResize); win.removeEventListener("keydown", cancelEditing, true); observer.disconnect(); doc.removeEventListener('pointerdown', outside); doc.removeEventListener('keydown', keys, true); cleanup = undefined; };
+  cleanup = () => { stopSceneDesigner(); sceneLayouts?.destroy(); localCanvas.destroy(); proximity.abort(); resetProximity(); stopDrag(); unbindExtras(); stopSubtitleVisible(); unbindDrop();unbindLines();unsubscribeQuick();unsubscribeOrder(); pressedObserver.disconnect(); doc.removeEventListener('keydown', shortcuts); close(); page.removeEventListener('pointerleave', leaveLyrics); menu.removeEventListener('pointerleave', leaveLyrics); menu.remove(); win.removeEventListener('resize', closeOnResize); win.removeEventListener("keydown", cancelEditing, true); observer.disconnect(); doc.removeEventListener('pointerdown', outside); doc.removeEventListener('keydown', keys, true); cleanup = undefined; };
 }

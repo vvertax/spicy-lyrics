@@ -47,11 +47,11 @@ function paintBackdrop(ctx: CanvasRenderingContext2D, options: QuoteCardOptions,
   }
 
   if (options.includeCover && cover) {
-    const { x, y, width: size } = composition.cover;
-    const crop = coverCrop(cover.naturalWidth, cover.naturalHeight, size, size);
+    const { x, y, width, height } = composition.cover;
+    const crop = coverCrop(cover.naturalWidth, cover.naturalHeight, width, height);
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(x, y, size, size, 26);
+    ctx.roundRect(x, y, width, height, 26);
     ctx.shadowColor = "#0008";
     ctx.shadowBlur = 45;
     ctx.fillStyle = "#211c28";
@@ -71,17 +71,17 @@ function paintBackdrop(ctx: CanvasRenderingContext2D, options: QuoteCardOptions,
     ctx.fillStyle = color;
     ctx.fillText(text, !centered && rtl ? x + width : x, y, width);
   }
-  const { x, y, width, centered } = composition.title;
+  const { x, y, width, centered, scale: titleScale } = composition.title;
   const titleX = centered ? x + width / 2 : x;
-  label(options.title, y, 44, 700, "#fff", titleX, width, centered);
-  label(options.artist, y + 63, 31, 500, "#ffffffa8", titleX, width, centered);
+  label(options.title, y, 44 * titleScale, 700, "#fff", titleX, width, centered);
+  label(options.artist, y + 63 * titleScale, 31 * titleScale, 500, "#ffffffa8", titleX, width, centered);
   const footerWidth = options.template === "type" && options.includeCover && cover ? textWidth - 136 : textWidth;
   label("Spicy Lyrics · vvertax Edition", composition.footerY, 23, 600, "#ffffffa8", inset + footerWidth / 2, footerWidth);
   if (options.author) label(options.author, composition.footerY + 37, 20, 500, "#ffffff70", inset + footerWidth / 2, footerWidth);
 }
 
-function gradient(ctx: CanvasRenderingContext2D, width: number, position: number, rtl: boolean) {
-  const fill = ctx.createLinearGradient(rtl ? width : 0, 0, rtl ? 0 : width, 0);
+function gradient(ctx: CanvasRenderingContext2D, width: number, position: number, rtl: boolean, x: number) {
+  const fill = ctx.createLinearGradient(x + (rtl ? width : 0), 0, x + (rtl ? 0 : width), 0);
   const bright = Math.max(0, Math.min(1, position / 100));
   const dim = Math.max(bright, Math.min(1, (position + 20) / 100));
   if (dim === 0) return "#ffffff82";
@@ -90,9 +90,68 @@ function gradient(ctx: CanvasRenderingContext2D, width: number, position: number
   return fill;
 }
 
+// Keep the rasterized outline stable as the animation scales and moves it.
+// Changing ctx.font every frame re-hints the outline at each new size.
+const glyphDensity = 2;
+const maxCachedGlyphs = 128;
+function quoteGlyphPainter(doc: Document) {
+  const masks = new Map<string, { canvas: HTMLCanvasElement; left: number; top: number }>();
+  const surface = doc.createElement("canvas");
+  const shade = surface.getContext("2d")!;
+
+  function mask(text: string, font: string, rtl: boolean) {
+    const key = JSON.stringify([font, rtl, text]);
+    const cached = masks.get(key);
+    if (cached) return cached;
+
+    const canvas = doc.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
+    const setFont = () => {
+      ctx.font = font;
+      ctx.textBaseline = "top";
+      ctx.textAlign = rtl ? "right" : "left";
+      ctx.direction = rtl ? "rtl" : "ltr";
+    };
+    setFont();
+    const metrics = ctx.measureText(text);
+    const left = Math.floor(-metrics.actualBoundingBoxLeft) - 2;
+    const top = Math.floor(-metrics.actualBoundingBoxAscent) - 2;
+    canvas.width = Math.max(1, Math.ceil(metrics.actualBoundingBoxRight - left + 2)) * glyphDensity;
+    canvas.height = Math.max(1, Math.ceil(metrics.actualBoundingBoxDescent - top + 2)) * glyphDensity;
+    ctx.setTransform(glyphDensity, 0, 0, glyphDensity, -left * glyphDensity, -top * glyphDensity);
+    setFont();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(text, 0, 0);
+    const entry = { canvas, left, top };
+    if (masks.size >= maxCachedGlyphs) masks.delete(masks.keys().next().value!);
+    masks.set(key, entry);
+    return entry;
+  }
+
+  return {
+    draw(ctx: CanvasRenderingContext2D, text: string, font: string, rtl: boolean,
+      width: number, position: number, scale: number, x: number, y: number) {
+      const { canvas, left, top } = mask(text, font, rtl);
+      const w = canvas.width, h = canvas.height;
+      if (surface.width < w) surface.width = w;
+      if (surface.height < h) surface.height = h;
+      shade.clearRect(0, 0, w, h);
+      shade.drawImage(canvas, 0, 0);
+      shade.globalCompositeOperation = "source-in";
+      const anchor = rtl ? width : 0;
+      shade.fillStyle = gradient(shade, width / scale * glyphDensity, position, rtl, -(left + anchor / scale) * glyphDensity);
+      shade.fillRect(0, 0, w, h);
+      shade.globalCompositeOperation = "source-over";
+      ctx.drawImage(surface, 0, 0, w, h, x + anchor + left * scale, y + top * scale,
+        w * scale / glyphDensity, h * scale / glyphDensity);
+    },
+  };
+}
+
 export function prepareQuoteVideo(ctx: CanvasRenderingContext2D, clip: QuoteVideoClip, options: QuoteCardOptions, format: VideoQuoteFormat, composition: QuoteVideoLayout, scale = 1) {
   const { width: WIDTH, height: HEIGHT } = VIDEO_QUOTE_FRAMES[format];
   const doc = ctx.canvas.ownerDocument;
+  const glyphPainter = quoteGlyphPainter(doc);
   const backdrop = doc.createElement("canvas");
   backdrop.width = WIDTH * scale;
   backdrop.height = HEIGHT * scale;
@@ -128,6 +187,7 @@ export function prepareQuoteVideo(ctx: CanvasRenderingContext2D, clip: QuoteVide
       composition.lyrics.centered ? "center" : rtl ? "right" : "left";
     const rowFontSize = composition.fontSize * (backing ? .6 : 1);
     const weight = backing ? 600 : 700;
+    const font = weight + " " + rowFontSize + "px SpicyLyrics, sans-serif";
     row.element.dir = rtl ? "rtl" : "ltr";
     row.element.style.textAlign = align;
     row.element.style.fontSize = rowFontSize + "px";
@@ -145,7 +205,7 @@ export function prepareQuoteVideo(ctx: CanvasRenderingContext2D, clip: QuoteVide
     const segments = glyphs.map(element => ({ element, text: element.textContent ?? "",
       bounds: origin && relativeBounds(element, origin) })).filter(segment => segment.text.trim());
     const interlude = (clip.lyrics.Content[row.sourceIndex] as { Type?: string }).Type === "Interlude";
-    return { ...row, text, rtl, align, backing, weight, rowFontSize, center, height, segments, interlude };
+    return { ...row, text, rtl, align, backing, font, rowFontSize, center, height, segments, interlude };
   });
   const leadRows = rows.filter(row => !row.backing);
   const destroy = () => { session.destroy(); stage.remove(); };
@@ -200,7 +260,7 @@ export function prepareQuoteVideo(ctx: CanvasRenderingContext2D, clip: QuoteVide
         continue;
       }
 
-      ctx.font = row.weight + " " + row.rowFontSize + "px SpicyLyrics, sans-serif";
+      ctx.font = row.font;
       ctx.textBaseline = "top";
       ctx.textAlign = row.rtl ? "right" : "left";
       ctx.direction = row.rtl ? "rtl" : "ltr";
@@ -219,11 +279,8 @@ export function prepareQuoteVideo(ctx: CanvasRenderingContext2D, clip: QuoteVide
         if (bounds.width <= 0 || bounds.height <= 0) continue;
         const size = Math.max(row.rowFontSize * .3, bounds.height / 1.24);
         ctx.save();
-        ctx.translate(left + bounds.left, y + bounds.top);
-        ctx.font = row.weight + " " + size + "px SpicyLyrics, sans-serif";
         const position = element.style.getPropertyValue("--SLM_GradientPosition")
           || element.style.getPropertyValue("--gradient-position");
-        ctx.fillStyle = gradient(ctx, bounds.width, Number.parseFloat(position || "-20"), row.rtl);
         const glow = Number.parseFloat(element.style.getPropertyValue("--text-shadow-opacity")) || 0;
         if (glow > 0) {
           const blur = element.style.getPropertyValue("--text-shadow-blur-radius");
@@ -231,7 +288,8 @@ export function prepareQuoteVideo(ctx: CanvasRenderingContext2D, clip: QuoteVide
           ctx.shadowColor = "rgba(255,255,255," + Math.min(1, glow / 100) + ")";
           ctx.shadowBlur = relative ? Number(relative[1]) * size + Number(relative[2]) : Number.parseFloat(blur) || 0;
         }
-        ctx.fillText(text, row.rtl ? bounds.width : 0, (bounds.height - size) / 2);
+        glyphPainter.draw(ctx, text, row.font, row.rtl, bounds.width, Number.parseFloat(position || "-20"),
+          size / row.rowFontSize, left + bounds.left, y + bounds.top + (bounds.height - size) / 2);
         ctx.restore();
       }
     }

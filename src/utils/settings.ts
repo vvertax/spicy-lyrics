@@ -109,10 +109,10 @@ export function openSettingsPanel(targetDocument: Document = document) {
     targetWindow.requestAnimationFrame(() => { observeArtwork(); positionPreview(); targetWindow.requestAnimationFrame(positionPreview); });
     removePreviewPositioning = () => { resizeObserver?.disconnect(); layoutObserver.disconnect(); timers.forEach((timer) => targetWindow.clearTimeout(timer)); targetWindow.removeEventListener("resize", positionPreview); };
   };
-  const openHiddenSettingsPanel = () => {
+  const openHiddenSettingsPanel = (animate = true) => {
     captureScrollPosition();
     currentRoute = "hidden";
-    const { container, root } = renderPanel(targetDocument, React.createElement(HiddenSettingsPanel, { onBack: backToSettings, onNavigate: (id: string) => { const destination = settingDestination(id); if (!destination) return; currentState = { query: "", sectionFilter: destination.section, scrollTop: 0, targetSettingId: id }; backToSettings(); } }), "forward");
+    const { container, root } = renderPanel(targetDocument, React.createElement(HiddenSettingsPanel, { onBack: backToSettings, onNavigate: (id: string) => { const destination = settingDestination(id); if (!destination) return; currentState = { query: "", sectionFilter: destination.section, scrollTop: 0, targetSettingId: id }; backToSettings(); } }), animate ? "forward" : undefined);
     PopupModal.transition({ title: "Hidden Settings", content: container, modalId: MODAL_ID, onClose: () => closePanel(root) });
   };
   const backToSettings = () => {
@@ -140,12 +140,13 @@ export function openSettingsPanel(targetDocument: Document = document) {
     title: "Settings",
     content: container,
     isLarge: true,
+    animateOpen: false,
     modalId: MODAL_ID,
     targetDocument,
     onClose: () => closePanel(root),
   });
 
-  if (rememberedLocation.route === "hidden") openHiddenSettingsPanel();
+  if (rememberedLocation.route === "hidden") openHiddenSettingsPanel(false);
   else if (rememberedLocation.route === "animator") openAnimatorBehaviorPanel(currentState);
 }
 

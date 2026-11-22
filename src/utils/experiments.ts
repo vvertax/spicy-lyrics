@@ -86,6 +86,13 @@ export type Experiment = {
 };
 
 export const EXPERIMENTS = [
+  {
+    id: "sceneDesigner",
+    category: "player",
+    label: "Scene designer",
+    description: "Add Scene designer to the lyrics menu and enable custom layouts for the lyrics page and Cinema View.",
+    default: false,
+  },
   { id: "refreshedSimpleLyrics", category: "lyrics", label: "Legacy Simple Lyrics", description: "Use the refreshed simple renderer for the fork's legacy animation style.", default: true, pageClass: "Exp_RefreshedSimpleLyrics", rebuildsLyrics: true },
   {
     id: "instrumentalArtwork",

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ test("hosted hotfixes preserve the baseline and require a new immutable revision
   const root = realpathSync(mkdtempSync(join(temp, "spicy-hotfix-")));
   assert.ok(dirname(root) === temp && basename(root).startsWith("spicy-hotfix-"));
   const host = "preview.example";
-  const stage = () => spawnSync(process.execPath, [join(root, "project/prepare-hosting.mjs"), "--host=" + host], { encoding: "utf8" });
+  const stage = (...args) => spawnSync(process.execPath, [join(root, "project/prepare-hosting.mjs"), "--host=" + host, ...args], { encoding: "utf8" });
   const write = (file, text) => {
     const path = join(root, file);
     mkdirSync(dirname(path), { recursive: true });
@@ -21,15 +21,17 @@ test("hosted hotfixes preserve the baseline and require a new immutable revision
   const deployed = file => readFileSync(join(root, "deploy", host, file), "utf8");
   try {
     for (const path of ["project/prepare-hosting.mjs", "project/hosting-target.mjs", "builds/main/release-hotfix.mjs",
-      "builds/main/entrypoint.mjs", "hosting/spicy-lyrics-sl.mjs", "hosting/index.html", "hosting/preview-host.js", "hosting/preview-host.css"]) {
+      "builds/main/entrypoint.mjs", "hosting/spicy-lyrics-sl.mjs", "hosting/index.html", "hosting/site.css", "hosting/site.js"]) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       cpSync(path, join(root, path));
     }
-    write("dist/preview/index.html", "<title>Preview</title>");
+    cpSync("assets", join(root, "assets"), { recursive: true });
+    write("project/build-site-title.mjs", 'export const buildSiteTitle = async () => "/* title bundle */";');
     write("dist/version", "1.12.0");
     write("dist/spicy-lyrics@1.12.0.mjs", "baseline");
     assert.equal(stage().status, 0);
     assert.equal(deployed("hotfix"), "0\n");
+    assert.equal(deployed("title-animation.js"), "/* title bundle */");
     write("dist/hotfix", "1");
     write("dist/spicy-lyrics@1.12.0-r1.mjs", "new code");
     assert.equal(stage().status, 0);
@@ -37,6 +39,17 @@ test("hosted hotfixes preserve the baseline and require a new immutable revision
     assert.equal(deployed("hotfix"), "1\n");
     assert.equal(deployed("spicy-lyrics@1.12.0.mjs"), "baseline");
     assert.equal(deployed("spicy-lyrics@1.12.0-r1.mjs"), "new code");
+    assert.ok(existsSync(join(root, "deploy", host, "assets/hero-lyrics-ru.webp")));
+    assert.ok(existsSync(join(root, "deploy", host, "assets/vvertax-lyrics.png")));
+    assert.ok(!existsSync(join(root, "deploy", host, "assets/spicy-lyrics.png")));
+    assert.ok(!existsSync(join(root, "deploy", host, "preview")));
+    write("dist/hotfix", "2");
+    write("hosting/index.html", "<title>Updated site</title>");
+    assert.equal(stage("--site-only").status, 0);
+    assert.equal(deployed("index.html"), "<title>Updated site</title>");
+    assert.equal(deployed("hotfix"), "1\n");
+    assert.equal(deployed("spicy-lyrics@1.12.0-r1.mjs"), "new code");
+    write("dist/hotfix", "1");
     write("dist/spicy-lyrics@1.12.0-r1.mjs", "different code");
     assert.match(stage().stderr, /already contains a different bundle/);
     write("dist/hotfix", "0");

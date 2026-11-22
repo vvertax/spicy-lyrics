@@ -1,16 +1,13 @@
 import { quoteLineText } from "./QuoteText.ts";
 import { subtitleBackingLines, subtitleLines } from "./SubtitleModel.ts";
 
-export const MAX_QUOTE_VIDEO_LINES = 24;
-const MAX_QUOTE_VIDEO_DURATION_MS = 60_000;
-
 export type QuoteVideoTiming = { start: number; end: number };
 export type QuoteVideoClip = QuoteVideoTiming & { lyrics: { Type: "Line" | "Syllable"; Content: unknown[]; experimentalWordSync?: boolean } };
 
 export function quoteVideoMarkerBounds(range: QuoteVideoTiming, marker: keyof QuoteVideoTiming, trackEnd: number): [number, number] {
   return marker === "start"
-    ? [Math.max(0, range.end - MAX_QUOTE_VIDEO_DURATION_MS), range.end - 1]
-    : [range.start + 1, Math.min(trackEnd, range.start + MAX_QUOTE_VIDEO_DURATION_MS)];
+    ? [0, range.end - 1]
+    : [range.start + 1, trackEnd];
 }
 
 export function quoteSelection(data: { Type?: string; Content?: unknown[] }, position: number, explicit?: number) {
@@ -23,7 +20,7 @@ export function quoteSelection(data: { Type?: string; Content?: unknown[] }, pos
 }
 
 export function makeQuoteVideoClip(data: { Type?: string; Content?: unknown[]; experimentalWordSync?: boolean }, selected: number[], interludeMinMs = 3000): QuoteVideoClip | null {
-  if (!selected.length || selected.length > MAX_QUOTE_VIDEO_LINES || new Set(selected).size !== selected.length) return null;
+  if (!selected.length || new Set(selected).size !== selected.length) return null;
   const content = data.Content ?? [];
   const positions = new Map(quoteSelection(data, 0, -1).map((entry, position) => [entry.index, position]));
   const timed = new Map(subtitleLines(data).map(line => [line.source, line]));
@@ -56,13 +53,13 @@ export function makeQuoteVideoClip(data: { Type?: string; Content?: unknown[]; e
     end = Math.max(end, line.end, backing.get(line.source)?.end ?? line.end);
     previousPosition = position;
   }
-  return end > start && end - start <= MAX_QUOTE_VIDEO_DURATION_MS ? {
+  return end > start ? {
     start, end,
     lyrics: { Type: data.Type === "Syllable" ? "Syllable" : "Line", Content: rows, experimentalWordSync: data.experimentalWordSync },
   } : null;
 }
 
-const FPS = 30;
+export type QuoteVideoFps = 30 | 60;
 
 type RecordingWindow = Window & typeof globalThis;
 type VideoFormat = { mimeType: string; extension: "mp4" | "webm" };
@@ -82,13 +79,13 @@ export function quoteVideoFormats(view: RecordingWindow): VideoFormat[] {
 
 export async function recordQuoteVideo(
   canvas: HTMLCanvasElement, duration: number, draw: (elapsed: number) => void,
-  signal: AbortSignal, onProgress: (ratio: number, extension: VideoFormat["extension"]) => void, audio?: AudioBuffer,
+  signal: AbortSignal, onProgress: (ratio: number, extension: VideoFormat["extension"]) => void, audio?: AudioBuffer, fps: QuoteVideoFps = 30,
 ) {
   const { encodeQuoteFrames } = await import("./QuoteVideoEncoding.ts");
   if (typeof VideoEncoder !== "undefined") {
-    const video = await encodeQuoteFrames(canvas, duration, FPS, draw, signal, onProgress, audio);
+    const video = await encodeQuoteFrames(canvas, duration, fps, draw, signal, onProgress, audio);
     if (video) return video;
   }
   const { encodeQuoteWebmFallback } = await import("./QuoteVideoWebm.ts");
-  return encodeQuoteWebmFallback(canvas, duration, FPS, draw, signal, onProgress, audio);
+  return encodeQuoteWebmFallback(canvas, duration, fps, draw, signal, onProgress, audio);
 }

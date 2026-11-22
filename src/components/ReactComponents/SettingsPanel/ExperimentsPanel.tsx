@@ -4,6 +4,7 @@ import { $experiment, $experimentOverrides, $experimentsSyncing, forcedExperimen
 import { useEffect } from "react";
 import { $enableExperimentalWordSync, $externalCinemaLyricsAllowed } from "../../../utils/stores.ts";
 import { matches, Row, SectionTitle, Toggle } from "./components.tsx";
+import NewFeatureBadge from "./NewFeatureBadge.tsx";
 
 const experimentSettingIds: Partial<Record<ExperimentId, string>> = {
   newSettingsDesign: "appearance-settings-design",
@@ -68,7 +69,9 @@ function ExperimentRow({ experiment }: { experiment: ResolvedExperiment }) {
   const syncing = useStore($experimentsSyncing);
 
   return (
-    <Row featureId={experiment.id} settingId={experimentSettingIds[experiment.id]} label={experiment.label} description={experiment.description} disabled={reviewer || syncing || forced !== undefined} disabledReason={syncing ? "Refreshing experiments" : forced ? "Forced on" : "Forced off"}>
+    <Row featureId={experiment.id} settingId={experimentSettingIds[experiment.id]} label={experiment.label} description={experiment.description}
+      labelAccessory={experiment.id === "sceneDesigner" ? <NewFeatureBadge label="Alpha" /> : undefined}
+      disabled={reviewer || syncing || forced !== undefined} disabledReason={syncing ? "Refreshing experiments" : forced ? "Forced on" : "Forced off"}>
       <Toggle checked={enabled} onChange={(v) => setExperiment(experiment.id, v)} />
     </Row>
   );

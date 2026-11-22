@@ -93,7 +93,7 @@ function startKawarp(kawarp: Kawarp, canvas: HTMLElement, key: HTMLElement | str
       startKawarp(kawarp, canvas, key);
       return;
     }
-    if (!suspendedKawarpKeys.has(key)) kawarp.renderFrame();
+    if (!suspendedKawarpKeys.has(key)) renderKawarpFrame(kawarp, key);
   }, targetWindow);
 }
 
@@ -173,17 +173,28 @@ function setMotionTrack(uri: string, data: AudioAnalysisData | null) {
   motionTrack = { uri, model: data ? new TrackMotion(data) : null };
 }
 
-onAnimationFrame((timestamp) => {
-  if (KawarpMap.size === 0) return;
-  let rendering = false;
-  KawarpMap.forEach((kawarp, key) => {
-    if (runningKawarps.has(kawarp) && !suspendedKawarpKeys.has(key)) rendering = true;
-  });
-  if (!rendering) return;
-
+function renderKawarpFrame(kawarp: Kawarp, key: HTMLElement | string) {
   const reactive = isExperimentEnabled("musicReactiveBackground");
   if (reactive !== motionDriving) handOverClock(reactive);
-  if (reactive) {
+  kawarp.blurPasses = blurPassesFor(kawarp, key, reactive);
+  if (!reactive) {
+    kawarp.renderFrame();
+    return;
+  }
+
+  // One visible instance advances the shared clock, even when the lyrics are
+  // in a separate window and Spotify's main window is hidden.
+  const canDrive = ([instanceKey, instance]: [HTMLElement | string, Kawarp]) => {
+    const canvas = kawarpCanvases.get(instance);
+    const owner = canvas?.ownerDocument.defaultView;
+    return canvas?.isConnected && owner && isWindowVisible(owner)
+      && runningKawarps.has(instance) && !suspendedKawarpKeys.has(instanceKey);
+  };
+  const page = KawarpMap.get(PAGE_BACKGROUND_KEY);
+  const driver = page && canDrive([PAGE_BACKGROUND_KEY, page]) ? page
+    : [...KawarpMap].find(canDrive)?.[1];
+  if (driver === kawarp) {
+    const timestamp = performance.now();
     const uri = SpotifyPlayer.GetUri();
     motionClock.step({
       dt: lastMotionFrame === null ? 0 : (timestamp - lastMotionFrame) / 1000,
@@ -195,18 +206,9 @@ onAnimationFrame((timestamp) => {
     lastMotionFrame = timestamp;
   }
 
-  KawarpMap.forEach((kawarp, key) => {
-    if (!runningKawarps.has(kawarp) || suspendedKawarpKeys.has(key)) return;
-    // A no-op unless the pass count changes (the page moving into or out of the popup).
-    kawarp.blurPasses = blurPassesFor(kawarp, key, reactive);
-    if (!reactive) {
-      kawarp.renderFrame();
-      return;
-    }
-    if (kawarp.scale !== motionClock.scale) kawarp.scale = motionClock.scale;
-    kawarp.renderFrame(motionClock.time);
-  });
-});
+  if (kawarp.scale !== motionClock.scale) kawarp.scale = motionClock.scale;
+  kawarp.renderFrame(motionClock.time);
+}
 
 /**
  * Blur passes for the page background in the main window (the lyrics page, Cinema View

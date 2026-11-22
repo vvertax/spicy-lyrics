@@ -33,3 +33,14 @@ test('native profiles replace previous authors and close with Escape while resto
  assert.equal(f.doc.body.children.length,0);assert.equal(f.focused(),f.previous);assert.deepEqual(states,['ready','closed','ready','closed']);
  assert.equal(f.tags.includes('iframe'),false);closeIframeProfileModal();
 });
+
+test('both aliases resolve the same avatar and profile URL', () => {
+ const current = {id:'9000',username:'july',avatar:'https://example.com/avatar.png'};
+ rememberAuthor(current);
+ rememberAuthor({id:'9000',username:'vvertax.'});
+ for (const name of ['july','VVERTAX.']) {
+  const profile = knownAuthor(name);
+  assert.equal(profile.avatar,current.avatar);
+  assert.equal(authorProfileUrl(profile),'https://spicylyrics.org/uid/9000');
+ }
+});

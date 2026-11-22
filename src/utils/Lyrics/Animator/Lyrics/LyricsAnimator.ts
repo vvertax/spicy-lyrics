@@ -2691,14 +2691,15 @@ export function Animate(position: number, target?: { type: "Syllable" | "Line"; 
 }
 
 /** Isolated word sample using the renderer's live curves and spring parameters. */
-export function createWordAnimationPreview(element: HTMLElement, startMs: number, endMs: number) {
-  const scale = new Spring(ScaleSpline.at(0), ScaleFrequency, ScaleDamping);
+export function createWordAnimationPreview(element: HTMLElement, startMs: number, endMs: number, letter = false) {
+  const scaleCurve = letter ? LetterScaleSpline : ScaleSpline;
+  const scale = new Spring(scaleCurve.at(0), ScaleFrequency, ScaleDamping);
   const y = new Spring(YOffsetSpline.at(0), YOffsetFrequency, YOffsetDamping);
   const glow = new Spring(GlowSpline.at(0), GlowFrequency, GlowDamping);
   return (positionMs: number, deltaSeconds: number) => {
     const progress = getProgressPercentage(positionMs, startMs, endMs);
     const active = positionMs >= startMs && positionMs < endMs;
-    scale.SetGoal(ScaleSpline.at(progress));
+    scale.SetGoal(scaleCurve.at(progress));
     y.SetGoal(YOffsetSpline.at(progress));
     glow.SetGoal(GlowSpline.at(progress));
     const currentScale = scale.Step(deltaSeconds);

@@ -60,22 +60,43 @@ function ensureContrast(color: RGB, toward: RGB, backgrounds: RGB[], ratio: numb
   return toward;
 }
 
-export function customPalette(value: unknown) {
+function coverTone(seed: RGB, peak: number): RGB {
+  // Scale the hue to the target brightness after reducing the neutral component.
+  const neutral = Math.min(...seed) * .65;
+  const scale = peak / Math.max(1, Math.max(...seed) - neutral);
+  const channel = (index: number) => Math.round((seed[index] - neutral) * scale);
+  return [channel(0), channel(1), channel(2)];
+}
+
+export function customPalette(value: unknown, surfaceColor?: string | null) {
   const hex = normalizePaletteHex(value) ?? DEFAULT_CUSTOM_COLOR;
   const seed = hexRgb(hex);
-  const light = luminance(seed) > .45;
+  const surfaceSeed = surfaceColor ? mix(seed, hexRgb(surfaceColor), .25) : seed;
+  const fromCover = surfaceColor !== undefined;
+  const light = !fromCover && luminance(seed) > .45;
   const base = light ? white : black;
   const ink = light ? black : white;
-  const surface = mix(mix(base, ink, light ? .015 : .065), seed, light ? .055 : .13);
-  const container = mix(mix(surface, ink, .045), seed, light ? .018 : .035);
-  const high = mix(mix(surface, ink, .08), seed, light ? .035 : .065);
-  const tonal = mix(mix(high, ink, .05), seed, light ? .07 : .13);
+  let surface = mix(mix(base, ink, light ? .015 : .065), seed, light ? .055 : .13);
+  let container = mix(mix(surface, ink, .045), seed, light ? .018 : .035);
+  let high = mix(mix(surface, ink, .08), seed, light ? .035 : .065);
+  let tonal = mix(mix(high, ink, .05), seed, light ? .07 : .13);
+  let accent = seed;
+  if (fromCover) {
+    // Near-monochrome covers keep neutral surfaces and avoid amplifying pixel noise.
+    const strength = Math.min(1, (Math.max(...surfaceSeed) - Math.min(...surfaceSeed)) / 52);
+    const tone = (gray: number, peak: number) => mix([gray, gray, gray], coverTone(surfaceSeed, peak), strength);
+    surface = tone(30, 55);
+    container = tone(41, 67);
+    high = tone(51, 79);
+    tonal = tone(66, 94);
+    accent = mix(seed, coverTone(seed, 255), strength);
+  }
   const backgrounds = [surface, container, high, tonal];
   const text = mix(ink, seed, .1);
   const muted = ensureContrast(mix(ink, seed, .32), ink, backgrounds, 4.5);
   const outline = ensureContrast(mix(container, text, .4), ink, backgrounds, 3);
   const divider = mix(container, text, .17);
-  const primary = ensureContrast(seed, ink, backgrounds, 4.5);
+  const primary = ensureContrast(accent, ink, backgrounds, 4.5);
   const onPrimary = paletteContrast(primary, black) > paletteContrast(primary, white) ? black : white;
   const roles = {
     surface, container, "container-high": high, text, muted, outline, divider,

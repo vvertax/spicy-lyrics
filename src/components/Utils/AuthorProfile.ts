@@ -3,16 +3,22 @@ import { translateUi } from "../../utils/i18n/translate.ts";
 import { $uiLanguage } from "../../utils/stores.ts";
 export type AuthorProfile = { id?: string; username: string; displayName?: string; avatar?: string };
 const people = new Map<string, AuthorProfile>();
+const alternateName = (name: string) => name === "july" ? "vvertax." : name === "vvertax." ? "july" : "";
 export function rememberAuthor(profile: AuthorProfile) {
   const name = authorHandle(profile.username); if (!name) return;
-  const person = { ...profile, username: name };
+  const previous = profile.id ? people.get(`id:${profile.id}`) : undefined;
+  const person = { ...profile, username: name, avatar: profile.avatar || previous?.avatar, displayName: profile.displayName || previous?.displayName };
   if (person.id) people.set(`id:${person.id}`, person);
   people.set(`name:${name.toLowerCase()}`, person);
   while (people.size > 200) people.delete(people.keys().next().value!);
 }
 export function knownAuthor(value: string, byId = false) {
-  return people.get(byId ? `id:${value}` : `name:${value.toLowerCase()}`);
+  if (byId) return people.get(`id:${value}`);
+  const name = value.toLowerCase();
+  const profile = people.get(`name:${name}`) ?? people.get(`name:${alternateName(name)}`);
+  return (profile?.id && people.get(`id:${profile.id}`)) || profile;
 }
+
 export function authorProfileUrl(person: AuthorProfile) {
   if (person.id && /^\d+$/.test(person.id)) return `https://spicylyrics.org/uid/${encodeURIComponent(person.id)}`;
   const name = authorHandle(person.username);

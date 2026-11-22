@@ -40,7 +40,7 @@ export default function SLToaster() {
 
   return (
     <Toaster
-      className={newDesign ? undefined : "sl-update-prompts--classic"}
+      className={newDesign ? "sl-toaster" : "sl-toaster sl-update-prompts--classic"}
       position="bottom-center"
       offset={{ bottom: `var(--sltoaster-bottom-padding, ${String(nowPlayingBarHeight + 16 + (isGlobalNav ? 0 : 8))}px)` }}
       theme="dark"

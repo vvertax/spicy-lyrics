@@ -29,6 +29,7 @@ export function Row({
   disabled,
   disabledReason,
   labelAccessory,
+  aside,
   stacked,
   settingId,
   featureId,
@@ -39,6 +40,7 @@ export function Row({
   disabled?: boolean;
   disabledReason?: string;
   labelAccessory?: React.ReactNode;
+  aside?: React.ReactNode;
   stacked?: boolean;
   settingId?: string;
   featureId?: string;
@@ -91,6 +93,7 @@ export function Row({
           </span>
           {description && <span className="sl-sp-description">{description}</span>}
         </div>
+        {aside}
       </div>
       <fieldset disabled={disabled} className="sl-sp-control">
         {children}
@@ -138,6 +141,8 @@ export function Slider({
   onChange,
   disabled,
   editable = false,
+  nudges,
+  label,
 }: {
   value: number;
   min: number;
@@ -148,6 +153,8 @@ export function Slider({
   onChange: (v: number) => void;
   disabled?: boolean;
   editable?: boolean;
+  nudges?: readonly number[];
+  label?: string;
 }) {
   // Keep in sync with the thumb width in settings-panel.css.
   const THUMB = 16;
@@ -182,6 +189,11 @@ export function Slider({
   const valueLabel = `${sign}${formatValue(value)}${unit ? ` ${unit}` : ""}`;
   const changed = defaultValue !== undefined && value !== defaultValue;
   const commit = () => { const next = Number(draft); if (Number.isFinite(next)) onChange(Math.round(next * 10_000) / 10_000); else setDraft(formatValue(value)); setEditing(false); };
+  const nudgeButtons = (deltas: readonly number[]) => deltas.map(delta => {
+    const next = Math.min(max, Math.max(min, value + delta));
+    const text = delta > 0 ? `+${delta}` : String(delta);
+    return <button key={delta} className="sl-sp-slider-nudge" type="button" aria-label={`${text} ${unit ?? ""}`.trim()} disabled={disabled || value === next} onClick={() => onChange(next)}>{text}</button>;
+  });
 
   return (
     <div className={`sl-sp-slider${disabled ? " sl-sp-slider--disabled" : ""}`}>
@@ -191,6 +203,7 @@ export function Slider({
         {isBipolar && <span className="sl-sp-slider-center" style={{ left: posFor(zeroFrac) }} />}
         <input
           type="range"
+          aria-label={label}
           className="sl-sp-slider-input"
           min={min}
           max={max}
@@ -200,8 +213,10 @@ export function Slider({
           disabled={disabled}
         />
       </div>
-      <div className="sl-sp-slider-meta">
-        {editing ? <input className="sl-sp-slider-value-input" autoFocus value={draft} onChange={(event) => setDraft(event.currentTarget.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") commit(); if (event.key === "Escape") { setDraft(formatValue(value)); setEditing(false); } }} /> : <button type="button" className="sl-sp-slider-value" disabled={!editable} onClick={() => { setDraft(formatValue(value)); setEditing(true); }}>{valueLabel}</button>}
+      <div className="sl-sp-slider-meta" data-nudges={nudges ? true : undefined}>
+        {nudges && nudgeButtons([...nudges].reverse().map(delta => -delta))}
+        {editing ? <input className="sl-sp-slider-value-input" aria-label={label} autoFocus value={draft} onChange={(event) => setDraft(event.currentTarget.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") commit(); if (event.key === "Escape") { event.stopPropagation(); setDraft(formatValue(value)); setEditing(false); } }} /> : <button type="button" className="sl-sp-slider-value" disabled={!editable || disabled} onClick={() => { setDraft(formatValue(value)); setEditing(true); }}>{valueLabel}</button>}
+        {nudges && nudgeButtons(nudges)}
         {changed && (
           <button
             type="button"

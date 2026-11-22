@@ -3,7 +3,7 @@ import { useStore } from "@nanostores/react";
 import { toast } from "sonner";
 import { DEFAULT_CUSTOM_COLOR, normalizePaletteHex, paletteHexToHsv, paletteHsvToHex, type HSV } from "../../../utils/CustomPalette.ts";
 import { translateUi } from "../../../utils/i18n/translate.ts";
-import { $uiLanguage, $vvertaxYouCustomColor } from "../../../utils/stores.ts";
+import { $uiLanguage, $vvertaxYouCustomColor, $vvertaxYouSavedCover } from "../../../utils/stores.ts";
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
@@ -32,6 +32,7 @@ export function CustomPaletteColor() {
 
   const save = (valid: string) => {
     applied.current = valid;
+    $vvertaxYouSavedCover.set(null);
     $vvertaxYouCustomColor.set(valid);
   };
   const updateColor = (value: HSV) => {

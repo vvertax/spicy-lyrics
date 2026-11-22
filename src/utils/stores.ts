@@ -442,7 +442,10 @@ export const $settingsDesign = persistAtom<InterfaceDesign>("settingsDesign", "r
 export const $vvertaxYouPalette = persistAtom<VvertaxYouPalette>("vvertaxYouPalette", "gray");
 export const $vvertaxYouCustomColor = persistAtom("vvertaxYouCustomColor", DEFAULT_CUSTOM_COLOR);
 
-$vvertaxYouCustomColor.subscribe(setVvertaxYouCustomColor);
+export const $vvertaxYouSavedCover = persistAtom<{ accent: string; shade: string | null } | null>("vvertaxYouSavedCover", null);
+const applyCustomPalette = () => setVvertaxYouCustomColor($vvertaxYouCustomColor.get(), $vvertaxYouSavedCover.get());
+$vvertaxYouSavedCover.listen(applyCustomPalette);
+$vvertaxYouCustomColor.subscribe(applyCustomPalette);
 $vvertaxYouPalette.subscribe(setVvertaxYouPalette);
 $settingsDesign.subscribe(setInterfaceDesign);
 if (typeof document !== "undefined") registerDesignDocument(document);

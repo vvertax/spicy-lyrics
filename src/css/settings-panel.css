@@ -1,4 +1,65 @@
 /* ── Settings Panel — reads chrome tokens from the modal scope ────── */
+sl-generic-modal.SpicyLyricsModal .vv-animator-preview .vv-preview-caption {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+sl-generic-modal.SpicyLyricsModal .vv-animator-preview .vv-preview-caption button[aria-pressed="true"] {
+  background: var(--accent-tint-bg-hover);
+  color: var(--color-text-primary);
+}
+sl-generic-modal.SpicyLyricsModal .vv-animator-preview .vv-preview-sample-unit { white-space: nowrap; }
+
+
+/* Hide the settings surface and its contents together while the backdrop fades out. */
+sl-generic-modal.SpicyLyricsModal .sl-modal-overlay-animated:not(.Active) .sl-modal.slmodal-settingsPanel {
+  visibility: hidden;
+}
+
+sl-generic-modal.SpicyLyricsModal .sl-sp-row:has(.sl-sp-offset-scope) {
+  .sl-sp-label-area { align-items: flex-start; flex-wrap: wrap; }
+  .sl-sp-label-wrap { flex-basis: min(240px, 100%); }
+  .sl-sp-offset-scope {
+    display: inline-flex;
+    margin-inline-start: auto;
+    padding: 2px;
+    border: 1px solid var(--hairline);
+    border-radius: 8px;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+  :is(.sl-sp-offset-scope button, .sl-sp-slider-nudge) {
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: .85em;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sl-sp-offset-scope button[aria-pressed="true"],
+  :is(.sl-sp-offset-scope button, .sl-sp-slider-nudge):hover:enabled {
+    background: var(--accent-tint-bg-hover);
+    color: var(--color-text-primary);
+  }
+  :is(.sl-sp-offset-scope button, .sl-sp-slider-nudge):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  :is(.sl-sp-offset-scope button, .sl-sp-slider-nudge):disabled { opacity: .5; cursor: default; }
+  .sl-sp-offset-value { display: grid; justify-items: center; min-width: 0; width: 100%; gap: 6px; }
+  .sl-sp-slider { width: 100%; }
+  .sl-sp-slider-meta[data-nudges] {
+    display: grid;
+    grid-template-columns: auto auto minmax(74px, auto) auto auto;
+    justify-content: center;
+    justify-items: center;
+    gap: 4px;
+  }
+  .sl-sp-slider-nudge { border-color: var(--hairline); background: var(--accent-tint-bg); }
+  .sl-sp-slider-reset { grid-column: 1 / -1; }
+}
+
 sl-generic-modal.SpicyLyricsModal .sl-modal-overlay {
   .sl-modal-header {
     position: relative;

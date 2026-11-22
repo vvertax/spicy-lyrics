@@ -15,6 +15,7 @@ import {openSettingsPanel}from '../utils/settings.ts';
 import {quoteCard}from '../components/Utils/CreativeTools.ts';
 import {reviewLyrics,compareTTML}from '../components/Utils/ReviewTools.ts';
 import {initSubtitleBar}from '../components/Utils/SubtitleBar.ts';
+import {initCoverTheme}from '../utils/CoverTheme.ts';
 import {localizeDocument}from '../utils/i18n/runtime.ts';
 import LoadFonts from '../components/Styling/Fonts.ts';
 import {state,track,position,seek,next,toggle,events,uri,unavailable}from './environment.ts';
@@ -73,7 +74,7 @@ window.addEventListener('preview:language',(event:any)=>{if(['ru','en'].includes
 window.addEventListener('preview:feature',(event:any)=>void feature(event.detail));
 if(IsPIP){stage.classList.add('spicy-pip-wrapper');document.documentElement.dataset.popupPreview='true';}
 await PageView.Open(stage);OpenNowBar(true);fitPreview();
-if(IsPIP){await Fullscreen.Open(true,false);EnableCompactMode();}initSubtitleBar();initNextLyricsPrefetch();updatePlayer();
+if(IsPIP){await Fullscreen.Open(true,false);EnableCompactMode();}initSubtitleBar();initCoverTheme();initNextLyricsPrefetch();updatePlayer();
 onAnimationFrame(()=>{updatePlayer();if(state.playing&&position()>=track().duration){if(state.loop==='track')seek(0);else next();}if(ScrollSimplebar)ScrollToActiveLine(ScrollSimplebar);});
 window.addEventListener('keydown',e=>{if(e.altKey&&e.shiftKey){if(e.code==='KeyT')PageContainer?.querySelector<HTMLButtonElement>('#RomanizationToggle')?.click();if(e.code==='KeyK')PageContainer?.querySelector<HTMLButtonElement>('[data-vv-action=karaoke]')?.click();if(e.code==='KeyR')PageContainer?.querySelector<HTMLButtonElement>('[data-vv-action=recording]')?.click();}});
 const initial=new URL(location.href).searchParams.get('feature');if(initial&&initial!=='lyrics')void feature(initial);

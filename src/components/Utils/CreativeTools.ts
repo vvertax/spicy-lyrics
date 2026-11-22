@@ -1,10 +1,10 @@
 import { visibleInterval } from "../../utils/WindowActivity.ts";
 import { getDisplayedLyrics } from "../../utils/Lyrics/DisplayedLyrics.ts";
 import { SpotifyPlayer } from "../Global/SpotifyPlayer.ts";
-import { coverGradient } from "./QuotePalette.ts";
+import { coverGradient, videoCoverGradient } from "./QuotePalette.ts";
 import { renderQuoteCard, type QuoteTemplate } from "./QuoteCardRenderer.ts";
-import { MAX_QUOTE_VIDEO_LINES, makeQuoteVideoClip, quoteSelection, quoteVideoFormats, quoteVideoMarkerBounds, recordQuoteVideo, type QuoteVideoTiming } from "./QuoteVideo.ts";
-import { prepareQuoteVideo } from "./QuoteVideoScene.ts";
+import { makeQuoteVideoClip, quoteSelection, quoteVideoFormats, quoteVideoMarkerBounds, recordQuoteVideo, type QuoteVideoTiming } from "./QuoteVideo.ts";
+import { createQuoteStoryboard, prepareQuoteStoryboard } from "./QuoteStoryboard.ts";
 import { VIDEO_QUOTE_FRAMES } from "./QuoteVideoLayout.ts";
 import { createQuoteVideoLayoutEditor } from "./QuoteVideoLayoutEditor.ts";
 import { canCaptureSpotifyAudio, captureSpotifyAudio } from "./QuoteSpotifyAudio.ts";
@@ -143,6 +143,10 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
   const loopLabel = doc.createElement("label"); loopLabel.className = "vv-quote-option";
   const loopText = doc.createElement("span"); loopText.textContent = "Loop preview";
   loopLabel.append(loopText, loopPreview);
+  const highFrameRate = doc.createElement("input"); highFrameRate.type = "checkbox";
+  const frameRateLabel = doc.createElement("label"); frameRateLabel.className = "vv-quote-option";
+  const frameRateText = doc.createElement("span"); frameRateText.textContent = "Export at 60 FPS";
+  frameRateLabel.append(frameRateText, highFrameRate);
   const audioOptions = doc.createElement("div"); audioOptions.className = "vv-quote-audio";
   const audioPicker = doc.createElement("input"); audioPicker.type = "file"; audioPicker.accept = "audio/*"; audioPicker.hidden = true;
   const addAudio = doc.createElement("button"); addAudio.type = "button"; addAudio.textContent = "Add audio file";
@@ -189,7 +193,7 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
   }
   let draftRange: QuoteVideoTiming | null = null;
   let timelineEnd = 0;
-  let videoScene: ReturnType<typeof prepareQuoteVideo> = null;
+  let videoScene: ReturnType<typeof prepareQuoteStoryboard> = null;
   const currentTiming = () => draftRange && { start: draftRange.start, duration: draftRange.end - draftRange.start };
   const audioStart = (clipStart: number) => clipStart - (recordedAudioOrigin ?? 0) + (audioOffset.valueAsNumber || 0) * 1000;
   function audioFits(scene: { start: number; duration: number }) {
@@ -271,13 +275,16 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
   for (const [value, label] of [["auto","Auto · fits your quote"],["1080","Square · 1:1"],["1440","Portrait · 3:4"],["1920","Story · 9:16"]]) {
     const option = doc.createElement("option"); option.value = value; option.textContent = label; format.append(option);
   }
+  const pngLineLimit = 12;
+  const pngCharacterLimit = 1800;
+  const pngSelectionMessage = "Choose up to 12 lines / 1800 characters.";
   const counter = doc.createElement("span"); counter.className = "vv-quote-counter"; counter.setAttribute("aria-live", "polite");
   const dimensions = doc.createElement("span"); dimensions.className = "vv-quote-dimensions";
   let fitsCard = true;
   let copying = false;
 
   const selected = Math.max(0, entries.findIndex(entry => entry.selected));
-  const picked = new Set<number>(lines[selected]?.length <= 1800 ? [selected] : []);
+  const picked = new Set<number>(lines[selected]?.length <= pngCharacterLimit ? [selected] : []);
   const status = doc.createElement("p"); status.role = "status";
   const coverLabel = doc.createElement("label");
   const useCover = doc.createElement("input"); useCover.type = "checkbox"; useCover.checked = true;
@@ -298,6 +305,12 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
   }
   const templateLabel = doc.createElement("label"); templateLabel.textContent = "Composition"; templateLabel.append(template);
   const videoLayout = createQuoteVideoLayoutEditor(doc, () => paint());
+  const seekStoryboard = (elapsed: number) => {
+    if (!draftRange || !videoScene || exportController || audioLoading) return;
+    stopPlayback();
+    videoScene.draw(draftRange.start + elapsed);
+  };
+  const storyboard = createQuoteStoryboard(doc, template, elapsed => { paint(); seekStoryboard(elapsed); }, seekStoryboard);
   const artworkLabel = doc.createElement("label"); artworkLabel.className = "vv-quote-option";
   const useArtwork = doc.createElement("input"); useArtwork.type = "checkbox";
   const artworkText = doc.createElement("span"); artworkText.textContent = "Cover art as background";
@@ -331,9 +344,12 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
     if (!draftRange || !videoScene || audioLoading || exportController) return;
     stopPlayback();
     const [min, max] = quoteVideoMarkerBounds(draftRange, marker, timelineEnd);
+    const activeShots = storyboard.shots().length;
     draftRange[marker] = Math.min(max, Math.max(min, value));
     syncTimeline();
-    videoScene.draw(draftRange[marker]);
+    storyboard.configure(true, draftRange.end - draftRange.start, Boolean(cover));
+    if (storyboard.shots().length !== activeShots) paint();
+    if (draftRange) videoScene?.draw(draftRange[marker]);
     updateVideoActions();
   }
 
@@ -356,13 +372,14 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
     const badAudio = timing && !audioFits(timing);
     timeline.hidden = !videoScene;
     timeline.disabled = audioLoading;
+    storyboard.editor.inert = audioLoading;
     loopPreview.disabled = !videoScene || audioLoading;
     captureAudio.disabled = !videoScene || !quoteUri || audioLoading;
     saveVideo.textContent = tr(audioBuffer ? "Save video" : "Save without audio");
     playVideo.disabled = !videoScene || audioLoading || Boolean(badAudio);
     saveVideo.disabled = !videoScene || !videoFormats.length || needsCover || audioLoading || Boolean(badAudio);
-    status.textContent = tr(!timing ? "Select timed lines within a 60-second range."
-      : !videoScene ? "Choose fewer lines to fit the video."
+    status.textContent = tr(!timing ? "Select at least one timed lyric line."
+      : !videoScene ? "A selected line does not fit this video composition. Move or expand the lyrics area, choose another composition, or deselect the line."
       : badAudio ? recordedAudioOrigin !== null
         ? "The Spotify recording does not cover this clip. Record it again or narrow the range."
         : "The audio file does not cover the selected lines. Adjust its offset or choose a longer file."
@@ -384,6 +401,7 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
   const { row: darkenLabel, input: darken } = range("Artwork Darkening", 90, 55, "%");
   let paletteAvailable = true;
   let palette = ["#382052", "#211735"];
+  let videoPalette = palette;
   let paletteLogoLightness = 0;
   let paletteText = "#eee2ff";
   let paletteMuted = "#c1add9";
@@ -423,16 +441,16 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
       title: String(meta.title ?? "Unknown song"), artist: String(meta.artist_name ?? ""), author,
       cover, includeCover: useCover.checked, artworkBackground: useArtwork.checked,
       blur: Number(blur.value), darken: Number(darken.value),
-      palette, usePalette: usePalette.checked, gradient: useGradient.checked,
+      palette: isVideo && useGradient.checked ? videoPalette : palette, usePalette: usePalette.checked, gradient: useGradient.checked,
       textColor: paletteText, mutedColor: paletteMuted, logo: logo ? logoTint : null,
     };
     videoLayout.configure(isVideo, options.template, Boolean(options.includeCover && cover));
-    const lineLimit = isVideo ? MAX_QUOTE_VIDEO_LINES : 12;
-    counter.textContent = tr(indices.length + " / " + lineLimit + " lines");
+    counter.textContent = isVideo ? tr("Selected lines") + " · " + indices.length : tr(indices.length + " / " + pngLineLimit + " lines");
     formatLabel.hidden = isVideo;
     save.hidden = copy.hidden = isVideo;
     audioOptions.hidden = !isVideo;
     timeline.hidden = loopLabel.hidden = !isVideo;
+    frameRateLabel.hidden = !isVideo;
     playVideo.hidden = saveVideo.hidden = !isVideo;
     cancelVideo.hidden = !isVideo || !exportController;
     blurLabel.hidden = darkenLabel.hidden = !useArtwork.checked;
@@ -449,10 +467,11 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
       } else draftRange = null;
       const ratio = videoLayout.ratio();
       const { width, height } = VIDEO_QUOTE_FRAMES[ratio];
-      videoScene = clip && draftRange && prepareQuoteVideo(ctx, clip, options, ratio, videoLayout.layout(), exporting ? 1 : .5);
+      storyboard.configure(true, draftRange ? draftRange.end - draftRange.start : 0, Boolean(cover));
+      videoScene = clip && draftRange && prepareQuoteStoryboard(ctx, clip, draftRange, options, ratio, videoLayout.layout, exporting ? 1 : .5, storyboard.shots());
       if (videoScene && draftRange) {
         syncTimeline();
-        videoScene.draw(draftRange.start);
+        videoScene.draw(draftRange.start + (storyboard.editor.open && !exporting ? storyboard.position() : 0));
       }
       else {
         canvas.width = width / (exporting ? 1 : 2); canvas.height = height / (exporting ? 1 : 2);
@@ -462,28 +481,26 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
       updateVideoActions();
       return;
     }
+    storyboard.configure(false, 0, Boolean(cover));
     videoScene = null;
-    const validPngSelection = indices.length <= lineLimit && options.lines.reduce((length, line) => length + line.length, 0) <= 1800;
+    const validPngSelection = indices.length <= pngLineLimit && options.lines.reduce((length, line) => length + line.length, 0) <= pngCharacterLimit;
     fitsCard = renderQuoteCard(ctx, options) && validPngSelection;
     dimensions.textContent = `1080 × ${canvas.height} · PNG`;
     save.disabled = !picked.size || !fitsCard;
     copy.disabled = copying || !picked.size || !fitsCard;
     const fitMessage = "This quote is too long for this format. Choose Portrait / Story or fewer lines.";
-    const selectionMessage = "Choose up to 12 lines / 1800 characters.";
-    if (!validPngSelection) status.textContent = tr(selectionMessage);
+    if (!validPngSelection) status.textContent = tr(pngSelectionMessage);
     else if (!fitsCard) status.textContent = tr(fitMessage);
-    else if (status.textContent === tr(fitMessage) || status.textContent === tr(selectionMessage)) status.textContent = "";
+    else if (status.textContent === tr(fitMessage) || status.textContent === tr(pngSelectionMessage)) status.textContent = "";
   }
   lines.forEach((line, index) => {
     const label = doc.createElement("label"); const input = doc.createElement("input"); input.type = "checkbox"; input.checked = picked.has(index);
     input.onchange = () => {
       if (input.checked) {
-        const isVideo = mode.value === "video";
-        const limit = isVideo ? MAX_QUOTE_VIDEO_LINES : 12;
-        const tooLongForPng = !isVideo && [...picked].reduce((length, i) => length + lines[i].length, line.length) > 1800;
-        if (picked.size >= limit || tooLongForPng) {
+        if (mode.value === "image" && (picked.size >= pngLineLimit ||
+          [...picked].reduce((length, i) => length + lines[i].length, line.length) > pngCharacterLimit)) {
           input.checked = false;
-          status.textContent = tr(isVideo ? "Choose up to 24 lines." : "Choose up to 12 lines / 1800 characters.");
+          status.textContent = tr(pngSelectionMessage);
           return;
         }
         picked.add(index);
@@ -538,6 +555,8 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
     const timing = currentTiming();
     if (!scene || !timing || !audioFits(timing)) return;
     const looping = loopPreview.checked;
+    const cursor = storyboard.editor.open ? storyboard.position() : 0;
+    const playFrom = !looping && cursor < timing.duration ? cursor : 0;
     const request = previewRequest;
     previewPlaying = true;
     playVideo.textContent = tr("Stop preview");
@@ -551,8 +570,8 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
         const node = context.createBufferSource();
         node.buffer = audioBuffer;
         node.connect(context.destination);
-        const offset = audioStart(timing.start) / 1000;
-        const duration = timing.duration / 1000;
+        const offset = audioStart(timing.start + playFrom) / 1000;
+        const duration = (timing.duration - playFrom) / 1000;
         const scheduled = context.currentTime + .03;
         if (looping) {
           node.loop = true;
@@ -571,9 +590,10 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
       }
     }
     const tick = () => {
-      const elapsed = Math.max(0, elapsedTime());
+      const elapsed = playFrom + Math.max(0, elapsedTime());
       const position = looping ? elapsed % timing.duration : Math.min(timing.duration, elapsed);
       scene.draw(timing.start + position);
+      if (storyboard.editor.open) storyboard.setPosition(position);
       if (looping || elapsed < timing.duration) playbackFrame = view.requestAnimationFrame(tick);
       else stopPlayback();
     };
@@ -597,7 +617,7 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
       if (audioBuffer && !audio) throw new Error("The audio file does not cover the selected lines. Adjust its offset or choose a longer file.");
       const { blob, extension } = await recordQuoteVideo(canvas, timing.duration, elapsed => scene.draw(timing.start + elapsed), controller.signal, (ratio, format) => {
         status.textContent = tr("Exporting video…") + " " + Math.round(ratio * 100) + "% · " + format.toUpperCase();
-      }, audio ?? undefined);
+      }, audio ?? undefined, highFrameRate.checked ? 60 : 30);
       if (!dialog.open || controller.signal.aborted) return;
       const url = URL.createObjectURL(blob);
       const link = doc.createElement("a");
@@ -646,7 +666,7 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
   clear.onclick=()=>{picked.clear();draftRange=null;list.querySelectorAll<HTMLInputElement>('input').forEach(input=>input.checked=false);status.textContent="";paint();};
   listHeader.append(counter,clear);
   const formatLabel=doc.createElement("label"); formatLabel.textContent="Format"; formatLabel.append(format);
-  editor.append(modeLabel,templateLabel,videoLayout.options,listHeader,list,timeline,loopLabel,formatLabel,coverLabel,artworkLabel,blurLabel,darkenLabel,paletteLabel,gradientLabel,audioOptions);
+  editor.append(modeLabel,templateLabel,videoLayout.options,listHeader,list,timeline,storyboard.editor,loopLabel,frameRateLabel,formatLabel,coverLabel,artworkLabel,blurLabel,darkenLabel,paletteLabel,gradientLabel,audioOptions);
   const preview=doc.createElement("section"); preview.className="vv-quote-preview"; preview.setAttribute("aria-label","Card preview");
   videoLayout.frame.prepend(canvas);
   preview.append(videoLayout.frame,dimensions);
@@ -683,6 +703,7 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
         const pixels = sampleCtx.getImageData(0, 0, 32, 32).data;
         const colors = coverGradient(pixels);const rgb=colors.accent;
         palette = colors.background.map(color => `rgb(${color.join(',')})`);
+        videoPalette = videoCoverGradient(pixels, rgb).map(color => `rgb(${color.join(',')})`);
         // Relative luminance of the actual darkened gradient near the watermark.
         const linear = colors.background[0].map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
         const luminance = linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;

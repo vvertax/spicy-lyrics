@@ -9,6 +9,7 @@ import { LyricsStore } from "./utils/Lyrics/fetchLyrics.ts";
 import { initNextLyricsPrefetch } from "./utils/Lyrics/PrefetchNextLyrics.ts";
 import { waitForVisibleLyrics } from "./utils/WindowActivity.ts";
 import { initSubtitleBar } from "./components/Utils/SubtitleBar.ts";
+import { initCoverTheme } from "./utils/CoverTheme.ts";
 import { beginSceneTrackChange } from "./components/Utils/ScenePresentation.ts";
 import { localizeDocument } from "./utils/i18n/runtime.ts";
 // CSS Imports
@@ -1496,6 +1497,7 @@ async function main() {
 
   initNPVLyrics();
   initSubtitleBar();
+  initCoverTheme();
   initNextLyricsPrefetch();
   initSyncedTrackBadges(id => LyricsStore.GetItem(id));
 

@@ -1,5 +1,5 @@
 import type { QuoteTemplate } from "./QuoteCardRenderer.ts";
-import { defaultVideoLayout, resolveVideoLayout, VIDEO_QUOTE_FRAMES, type QuoteLayoutOffsets, type QuoteRegion, type VideoQuoteFormat } from "./QuoteVideoLayout.ts";
+import { defaultVideoLayout, quoteCoverScale, quoteRegionScale, resolveVideoLayout, VIDEO_QUOTE_FRAMES, type QuoteLayoutOffsets, type QuoteRegion, type QuoteRegionAdjustment, type VideoQuoteFormat } from "./QuoteVideoLayout.ts";
 
 export function createQuoteVideoLayoutEditor(doc: Document, redraw: () => void) {
   const view = doc.defaultView!;
@@ -26,7 +26,10 @@ export function createQuoteVideoLayoutEditor(doc: Document, redraw: () => void) 
   safeText.textContent = "Safe zones";
   safeLabel.title = "Approximate areas covered by Stories or Shorts controls.";
   safeLabel.append(safe, safeText);
-  options.append(label, toggle, reset, safeLabel);
+  const resizeHint = doc.createElement("p");
+  resizeHint.className = "vv-quote-resize-hint";
+  resizeHint.textContent = "Scroll over an element to resize it. You can also press + or − while it is focused.";
+  options.append(label, toggle, reset, resizeHint, safeLabel);
 
   const frame = doc.createElement("div");
   frame.className = "vv-quote-frame";
@@ -45,19 +48,23 @@ export function createQuoteVideoLayoutEditor(doc: Document, redraw: () => void) 
   let composition: QuoteTemplate = "cover-top";
   let pendingFrame = 0;
   const ratio = () => format.value as VideoQuoteFormat;
-  const key = () => ratio() + "/" + composition;
-  const base = () => defaultVideoLayout(ratio(), composition, hasCover);
-  const layout = () => resolveVideoLayout(ratio(), base(), offsets.get(key()) ?? {});
+  const key = (template = composition) => ratio() + "/" + template;
+  const base = (template = composition) => defaultVideoLayout(ratio(), template, hasCover);
+  const layout = (template = composition) => resolveVideoLayout(ratio(), base(template), offsets.get(key(template)) ?? {});
 
   function queueRedraw() {
     if (pendingFrame) return;
     pendingFrame = view.requestAnimationFrame(() => { pendingFrame = 0; redraw(); });
   }
-  function shift(region: QuoteRegion, delta: { x: number; y: number }) {
+  function adjust(region: QuoteRegion, delta: QuoteRegionAdjustment) {
     const original = base();
     const next = { ...offsets.get(key()), [region]: delta };
     const selected = resolveVideoLayout(ratio(), original, next)[region];
-    next[region] = { x: selected.x - original[region].x, y: selected.y - original[region].y };
+    const box = original[region];
+    next[region] = { ...delta,
+      x: selected.x - box.x + (selected.width - box.width) / 2,
+      y: selected.y - box.y + (selected.height - box.height) / 2,
+    };
     offsets.set(key(), next);
     syncOverlay();
     queueRedraw();
@@ -70,8 +77,21 @@ export function createQuoteVideoLayoutEditor(doc: Document, redraw: () => void) 
     const caption = doc.createElement("span");
     caption.textContent = text;
     handle.append(caption);
-    let drag: { id: number; x: number; y: number; offset: { x: number; y: number }; key: string } | null = null;
-    const offset = () => offsets.get(key())?.[region] ?? { x: 0, y: 0 };
+    let drag: { id: number; x: number; y: number; offset: QuoteRegionAdjustment; key: string } | null = null;
+    const offset = (): QuoteRegionAdjustment => offsets.get(key())?.[region] ?? { x: 0, y: 0 };
+    const resize = (factor: number) => {
+      const current = offset();
+      const next = (current.scale ?? 1) * factor;
+      const scale = region === "cover" ? quoteCoverScale(ratio(), base().cover, next) : quoteRegionScale(next);
+      if (scale !== (current.scale ?? 1)) adjust(region, { ...current, scale });
+    };
+    handle.addEventListener("wheel", event => {
+      if (!active || !editing || handle.hidden || drag || event.ctrlKey || event.deltaY === 0) return;
+      event.preventDefault();
+      const pixels = event.deltaY * (event.deltaMode === event.DOM_DELTA_LINE ? 16
+        : event.deltaMode === event.DOM_DELTA_PAGE ? 100 : 1);
+      resize(Math.exp(-Math.max(-100, Math.min(100, pixels)) / 850));
+    }, { passive: false });
     handle.onpointerdown = event => {
       if (event.button !== 0 || drag) return;
       event.preventDefault();
@@ -84,7 +104,8 @@ export function createQuoteVideoLayoutEditor(doc: Document, redraw: () => void) 
       const rect = frame.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       const { width, height } = VIDEO_QUOTE_FRAMES[ratio()];
-      shift(region, {
+      adjust(region, {
+        ...drag.offset,
         x: Math.round(drag.offset.x + (event.clientX - drag.x) * width / rect.width),
         y: Math.round(drag.offset.y + (event.clientY - drag.y) * height / rect.height),
       });
@@ -92,18 +113,23 @@ export function createQuoteVideoLayoutEditor(doc: Document, redraw: () => void) 
     handle.onpointerup = event => { if (drag?.id === event.pointerId) drag = null; };
     const cancel = (event: PointerEvent) => {
       if (drag?.id !== event.pointerId) return;
-      if (drag.key === key()) shift(region, drag.offset);
+      if (drag.key === key()) adjust(region, drag.offset);
       drag = null;
     };
     handle.onpointercancel = handle.onlostpointercapture = cancel;
     handle.onkeydown = event => {
+      if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "−") {
+        event.preventDefault(); event.stopPropagation();
+        resize(event.key === "+" || event.key === "=" ? 1.125 : 1 / 1.125);
+        return;
+      }
       const step = event.shiftKey ? 24 : 8;
       const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
       const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
       if (!dx && !dy) return;
       event.preventDefault(); event.stopPropagation();
       const current = offset();
-      shift(region, { x: current.x + dx, y: current.y + dy });
+      adjust(region, { ...current, x: current.x + dx, y: current.y + dy });
     };
     overlay.append(handle);
     handles.set(region, handle);
@@ -127,6 +153,7 @@ export function createQuoteVideoLayoutEditor(doc: Document, redraw: () => void) 
     toggle.setAttribute("aria-pressed", String(editing));
     toggle.textContent = editing ? "Finish layout editing" : "Edit composition layout";
     reset.hidden = !editing;
+    resizeHint.hidden = !editing;
     safeLabel.hidden = ratio() !== "9:16";
   }
   format.onchange = redraw;

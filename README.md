@@ -1,6 +1,3 @@
-<p align="center">
-  <img src="./assets/spicy-lyrics.png" width="72" height="72" alt="">
-</p>
 <h1 align="center">Spicy Lyrics — vvertax Edition</h1>
 <p align="center">Synced lyrics, customizable themes, and video quotes for desktop Spotify.</p>
 <p align="center">
@@ -44,7 +41,7 @@ Follow words and syllables in time with the song, with duet lines and backing vo
 
 ## Video quotes
 
-Create a PNG quote card or export an animated clip with up to 24 timed lines over 60 seconds. Trim and loop the preview, then choose a vertical, square, or widescreen frame. Move the cover and text in the preview, and add a local audio file or capture Spotify audio where sharing is supported. Video export supports MP4 and WebM, depending on the available encoder.
+Create a PNG quote card or export an animated clip with any number of timed lines, up to the full track length. Trim and loop the preview, then choose a vertical, square, or widescreen frame. Move the cover and text in the preview, and add a local audio file or capture Spotify audio where sharing is supported. Video export supports MP4 and WebM, depending on the available encoder.
 
 ![Video quote editor with lyric selection and a vertical composition preview](./assets/video-quotes.webp)
 

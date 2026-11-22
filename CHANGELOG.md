@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.0
+
+- Add Scene Designer (Alpha) under Experiments. Move the cover art, lyrics, timeline, and controls, and save separate layouts for the lyrics page and Cinema View.
+- Add per-track Canvas backgrounds from local MP4, WebM, and GIF files, with a playback start time and custom loop points in Cinema View.
+- Remove the 24-line and 60-second limits for video quotes so the timeline can span the entire track. Add storyboards with timed composition changes, crossfades, and previews. Resize the cover, title and artist, and lyrics with the mouse wheel or the `+` and `−` keys. Give the Poster composition a larger cover and title in all three aspect ratios. Add optional 60 FPS export and use a distinct secondary cover color in video gradients when available. Fix word outlines shaking during highlighting and fade-out in exported video.
+- Add the From Cover Art palette to vvertax You. Colors transition smoothly between tracks, and both the accent and surface colors can be saved as a custom palette. Use Google Sans in the interface and offer it as a lyrics font preset.
+- Add a live animation preview with word and letter modes and half-speed playback.
+- Adopt the Playback Offset layout from Spicy Lyrics 6.5.10, with All Songs and This Song controls, direct millisecond entry, and ±10 ms and ±100 ms buttons.
+- Reveal Quick Controls when the pointer approaches them or they receive keyboard focus.
+- Fix the empty frame that flashed when opening or closing Settings.
+- Fix Kawarp background flicker in Popup Lyrics.
+- Match contributor profile cards and the lyric review watermark to the active vvertax You palette.
+- Remove the Author Works menu. Contributor profiles remain accessible from lyric credits.
+- Include the 1.12.1 Hotfix 1 video quote fixes for finished lines shifting upward, unstable backing vocals, and mismatched cover blur and darkening between previews and exports. Match pause dots to the main lyrics renderer.
+- Include changes from the unreleased 1.12.1 Hotfix 2. The Lyrics and Queue switch in Cinema View and toast notifications now follow the active vvertax You palette. The hotfix also fixed horizontal scrolling in the former Author Works dialog under Original Spicy Lyrics.
+
 ## 1.12.1
 
 - Base vvertax You settings on the Original Spicy Lyrics layout, with flat sidebar tabs, aligned Quick Controls, and a single search focus ring.

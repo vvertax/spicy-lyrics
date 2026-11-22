@@ -30,6 +30,23 @@ test("a single HEX produces deterministic, legible colors in both schemes", () =
   assert.ok(roles.tonal[2] - roles.tonal[0] > 20);
 });
 
+test("cover palettes retain the artwork hue on dark surfaces without sacrificing contrast", () => {
+  const { roles } = customPalette("#4B5387", null);
+  for (const role of ["surface", "container", "container-high", "tonal"]) {
+    assert.ok(roles[role][2] - roles[role][0] >= 30, role);
+    assert.ok(paletteContrast(roles.text, roles[role]) >= 4.5, role);
+    assert.ok(paletteContrast(roles.muted, roles[role]) >= 4.5, role);
+    assert.ok(paletteContrast(roles.primary, roles[role]) >= 4.5, role);
+  }
+  assert.ok(paletteContrast(roles["on-primary"], roles.primary) >= 4.5);
+  assert.ok(roles.primary[2] - roles.primary[0] >= 60);
+  const mixed = customPalette("#4B5387", "#995524").roles.surface;
+  assert.ok(mixed[2] > mixed[0]);
+  const monochrome = customPalette("#FFFFFF", null).roles;
+  assert.equal(new Set(monochrome.surface).size, 1);
+  assert.ok(paletteContrast(monochrome.muted, monochrome.tonal) >= 4.5);
+});
+
 test("picker preserves a saved HEX across RGB and HSV and keeps the chosen hue on gray", () => {
   for (const hex of ["#611300", "#FA4937", "#71A5F9", "#804080", "#00FF42", "#A0A0A0", "#000000", "#FFFFFF"]) {
     assert.equal(paletteHsvToHex(paletteHexToHsv(hex)), hex);
@@ -55,4 +72,29 @@ test("each video composition can be moved within its own export frame", () => {
       }
     }
   }
+});
+
+test("video layout zoom scales each region and keeps the result inside the frame", () => {
+  const base = defaultVideoLayout("9:16", "classic", true);
+  const zoomed = resolveVideoLayout("9:16", base, {
+    cover: { x: 0, y: 0, scale: 1.5 }, title: { x: 0, y: 0, scale: 1.5 },
+    lyrics: { x: 0, y: 0, scale: .5 },
+  });
+  assert.equal(zoomed.cover.width, base.cover.width * 1.5);
+  assert.equal(zoomed.cover.x + zoomed.cover.width / 2, base.cover.x + base.cover.width / 2);
+  assert.equal(zoomed.title.scale, 1.5);
+  assert.equal(zoomed.title.x + zoomed.title.width, VIDEO_QUOTE_FRAMES["9:16"].width);
+  assert.equal(zoomed.fontSize, base.fontSize / 2);
+  assert.equal(zoomed.lyrics.focus - zoomed.lyrics.y, (base.lyrics.focus - base.lyrics.y) / 2);
+  const poster = defaultVideoLayout("16:9", "poster", true);
+  const classic = defaultVideoLayout("16:9", "classic", true);
+  assert.ok(poster.cover.height > classic.cover.height * 1.8);
+  assert.ok(poster.title.scale > classic.title.scale);
+  assert.ok(poster.lyrics.x + poster.lyrics.width < poster.cover.x);
+  const clamped = resolveVideoLayout("16:9", poster, {
+    cover: { x: 9000, y: -9999, scale: 100 },
+  }).cover;
+  assert.ok(Math.abs(clamped.width / clamped.height - poster.cover.width / poster.cover.height) < 1e-9);
+  assert.equal(clamped.x + clamped.width, VIDEO_QUOTE_FRAMES["16:9"].width);
+  assert.equal(clamped.y, 0);
 });

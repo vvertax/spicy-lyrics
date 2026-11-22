@@ -1,6 +1,6 @@
 import { settingInSection } from "./hiddenSettings.ts";
 import { useContext as useRevealedContext } from "react";
-import { RevealedSettingContext } from "./components.tsx";
+import { FavoriteSettingsContext, RevealedSettingContext } from "./components.tsx";
 import { $romanizationBelow } from "../../../utils/stores.ts";
 import { $showScrollResumeIndicator } from "../../../utils/stores.ts";
 import { $duetColorsEnabled,$duetLeadColor,$duetOtherColor } from "../../../utils/stores.ts";
@@ -8,7 +8,9 @@ import { useCurrentUri } from "../LyricsManager/hooks/useCurrentUri.ts";
 import { songOffset } from "../../../utils/Lyrics/PlaybackOffsets.ts";
 import { $songPlaybackOffsets } from "../../../utils/stores.ts";
 import { useStore } from "@nanostores/react";
-import React from "react";
+import React, { useState } from "react";
+import { OFFSET_LIMIT_MS } from "../../../utils/songOffsets.ts";
+import { $ttmlReviewer, REVIEWER_LOCK_REASON } from "../../../utils/ttmlReviewer.ts";
 import {
   $lineHoverBackground,
   $joinSplitWords,
@@ -16,6 +18,7 @@ import {
   $duetLinePadding,
   $creditsFollowLastLine,
   $allowHidingSettings,
+  $favoriteSettings,
   $hiddenSettingIds,
   $minimalLyricsMode,
   $playbackOffset,
@@ -30,6 +33,10 @@ import { matches, Row, SectionTitle, Slider, Toggle } from "./components.tsx";
 import { ExperimentSettings } from "./ExperimentsPanel.tsx";
 
 const SECTION_NAME = "Lyrics Display";
+const OFFSET_LABEL = "Playback Offset";
+const SONG_OFFSET_LABEL = "Timing for This Song";
+const OFFSET_DESCRIPTION = "Negative values show lyrics earlier, positive values later. A saved offset for this song overrides the global offset.";
+const OFFSET_NUDGES = [10, 100];
 const simpleLyricsOptions = ["Off", "calculate", "animate"];
 const simpleLyricsLabels = ["Off", "Calculate", "Animate"];
 const uniqueWordFilterOptions = ["Off", "Gibberish", "all lowercase", "ALL UPPERCASE"];
@@ -45,6 +52,10 @@ export default function LyricsSection({ query, sectionFilter, showHidden = false
   const rightAlignLyrics = useStore($rightAlignLyrics);
   const showScrollToActiveButton = useStore($showScrollToActiveButton);
   const playbackOffset = useStore($playbackOffset);
+  const [offsetScope, setOffsetScope] = useState<"all" | "song">();
+  const reviewing = useStore($ttmlReviewer);
+  const favoritesOnly = useRevealedContext(FavoriteSettingsContext);
+  const favorites = useStore($favoriteSettings);
   const uri = useCurrentUri();
   const songOffsets = useStore($songPlaybackOffsets);
   const trackOffset = songOffset(songOffsets, uri);
@@ -73,8 +84,25 @@ export default function LyricsSection({ query, sectionFilter, showHidden = false
   const r3 = visible("lyrics-minimal-mode") && matches(query, "Minimal Lyrics Mode", "Hides sung lyrics lines in Fullscreen and Cinema Mode");
   const r4 = visible("lyrics-right-align") && matches(query, "Right Align Lyrics", "Flip duet/opposite lyric alignment.");
   const r5 = visible("lyrics-scroll-active") && matches(query, "Show Scroll to Active Button", "Show an arrow button when the active lyric is outside the viewport.");
-  const trackTiming = visible("lyrics-song-offset") && matches(query, "Timing for This Song", "Save a timing offset for the current song instead of the global value.");
-  const r8 = visible("lyrics-playback-offset") && matches(query, "Playback Offset", "Shift lyrics timing earlier or later, in milliseconds.");
+  const songOffsetVisible = visible("lyrics-song-offset");
+  const globalOffsetVisible = visible("lyrics-playback-offset");
+  const songOffsetMatch = songOffsetVisible && matches(query, SONG_OFFSET_LABEL, "Save a timing offset for the current song instead of the global value.");
+  const globalOffsetMatch = globalOffsetVisible && (
+    matches(query, OFFSET_LABEL, OFFSET_DESCRIPTION) || matches(query, "Shift lyrics timing earlier or later, in milliseconds.")
+  );
+  const legacySongRow = revealedSetting === "lyrics-song-offset" || !globalOffsetMatch || (
+    favoritesOnly && songOffsetVisible && Array.isArray(favorites) &&
+    favorites.includes(`lyrics-song-offset:${SONG_OFFSET_LABEL}`) &&
+    !favorites.includes(`lyrics-playback-offset:${OFFSET_LABEL}`)
+  );
+  const showOffset = globalOffsetMatch || songOffsetMatch;
+  const canEditSong = Boolean(uri) && songOffsetVisible && !reviewing;
+  const editingSong = canEditSong && (!globalOffsetVisible || (offsetScope ?? (legacySongRow ? "song" : "all")) === "song");
+  const changeOffset = (value: number) => {
+    const clamped = Math.max(-OFFSET_LIMIT_MS, Math.min(OFFSET_LIMIT_MS, Math.round(value)));
+    if (editingSong) setTrackOffset(clamped);
+    else $playbackOffset.set(clamped);
+  };
   const r9 = visible("lyrics-line-hover") && matches(query, "Line Hover Background", "Shows a highlight box behind a lyrics line when you hover over it");
   const r10 = visible("lyrics-wide-duet-padding") && matches(query, "Wide duet line padding", "Separate duet voices into wider columns. Disable for compact padding.");
   const seek = visible("lyrics-seek-compensation") && matches(query, "Seek Fade-in Compensation", "Click lyrics 300ms early to compensate for Spotify's fade-in.");
@@ -86,10 +114,10 @@ export default function LyricsSection({ query, sectionFilter, showHidden = false
   const splitMotion = visible("lyrics-split-word-motion") && matches(query, "Split Word Motion", "Move neighbouring syllables as the singing part grows, keeping the word centred.");
   const joinSplit = sectionFilter !== "Playback" && matches(query, "Join Split Words", "Show a word that's sung in syllables as one word, when its parts line up evenly.");
   const colors=sectionFilter !== "Playback" && matches(query,"Duet Voice Colors","Customize the two duet voices.");
-  if (![romanization, extra, trackTiming, colors,r3, r4, r5, r8, r9, r10, seek, early, lead, smooth, skeleton, credits, joinSplit, splitMotion].some(Boolean)) return null;
+  if (![romanization, extra, showOffset, colors,r3, r4, r5, r9, r10, seek, early, lead, smooth, skeleton, credits, joinSplit, splitMotion].some(Boolean)) return null;
 
   return <>
-    <SectionTitle>{sectionFilter === "Playback" ? "Playback" : "Lyrics Display"}</SectionTitle>
+    <SectionTitle>{sectionFilter === "Playback" ? "Timing" : "Lyrics Display"}</SectionTitle>
     {romanization && <Row label="Romanization Under the Lyrics" description="Keep the original lyrics and show synchronized romanization below. Turn off to replace the original text."><Toggle checked={romanizationBelow} onChange={value => $romanizationBelow.set(value)} /></Row>}
     {colors && <Row label="Duet Voice Colors" description="Customize the two duet voices."><Toggle checked={duetColors} onChange={v=>$duetColorsEnabled.set(v)} /></Row>}
     {colors && duetColors && <Row label="First voice"><input type="color" aria-label="First voice" value={leadColor} onChange={e=>$duetLeadColor.set(e.target.value)} /></Row>}
@@ -97,14 +125,20 @@ export default function LyricsSection({ query, sectionFilter, showHidden = false
     {r3 && <Row settingId="lyrics-minimal-mode" label="Minimal Lyrics Mode" description="Hides sung lyrics lines in Fullscreen and Cinema Mode"><Toggle checked={minimalLyricsMode} onChange={(v) => $minimalLyricsMode.set(v)} /></Row>}
     {r4 && <Row settingId="lyrics-right-align" label="Right Align Lyrics" description="Flip duet/opposite lyric alignment."><Toggle checked={rightAlignLyrics} onChange={(v) => $rightAlignLyrics.set(v)} /></Row>}
     {r5 && <Row settingId="lyrics-scroll-active" label="Show Scroll to Active Button" description="Show an arrow when the active lyric is outside the viewport."><Toggle checked={showScrollToActiveButton} onChange={(v) => $showScrollToActiveButton.set(v)} /></Row>}
-    {r8 && <Row settingId="lyrics-playback-offset" label="Playback Offset" description="Shift lyrics timing earlier or later, in milliseconds." stacked><Slider value={playbackOffset} min={-5000} max={5000} step={10} defaultValue={0} unit="ms" onChange={(v) => $playbackOffset.set(v)} /></Row>}
-    {trackTiming && <Row settingId="lyrics-song-offset" label="Timing for This Song" description="Save a timing offset for the current song instead of the global value." stacked disabled={!uri}>
-      <div className="sl-song-offset">
-        <Toggle checked={trackOffset !== undefined} onChange={enabled => setTrackOffset(enabled ? playbackOffset : undefined)} />
-        <span>{trackOffset === undefined ? "Using global offset" : "Saved for this song"}</span>
-        {trackOffset !== undefined && <button type="button" className="sl-sp-btn" onClick={() => setTrackOffset()}>Use Global Offset</button>}
+    {showOffset && <Row settingId={legacySongRow ? "lyrics-song-offset" : "lyrics-playback-offset"}
+      label={legacySongRow ? SONG_OFFSET_LABEL : OFFSET_LABEL} description={OFFSET_DESCRIPTION} stacked
+      disabled={reviewing || (!globalOffsetVisible && !uri)}
+      disabledReason={reviewing ? REVIEWER_LOCK_REASON : undefined}
+      aside={<div className="sl-sp-offset-scope" role="group" aria-label="Offset applies to">
+        <button type="button" aria-pressed={!editingSong} disabled={reviewing || !globalOffsetVisible} onClick={() => setOffsetScope("all")}>All songs</button>
+        <button type="button" aria-pressed={editingSong} disabled={!canEditSong} onClick={() => setOffsetScope("song")}>This song</button>
+      </div>}>
+      <div className="sl-sp-offset-value">
+        <Slider key={editingSong ? uri : "all"} label={editingSong ? SONG_OFFSET_LABEL : OFFSET_LABEL}
+          value={editingSong ? trackOffset ?? playbackOffset : playbackOffset} min={-OFFSET_LIMIT_MS} max={OFFSET_LIMIT_MS}
+          step={10} defaultValue={editingSong ? undefined : 0} unit="ms" nudges={OFFSET_NUDGES} editable onChange={changeOffset} />
+        {editingSong && trackOffset !== undefined && <button type="button" className="sl-sp-btn" onClick={() => setTrackOffset()}>Use Global Offset</button>}
       </div>
-      {trackOffset !== undefined && <Slider value={trackOffset} min={-5000} max={5000} step={10} defaultValue={0} unit="ms" onChange={value => setTrackOffset(value)} />}
     </Row>}
     {seek && <Row settingId="lyrics-seek-compensation" label="Seek Fade-in Compensation" description="Clicking a lyric seeks 300ms before it, so Spotify's fade-in does not cut off the start."><Toggle checked={seekFadeCompensation} onChange={(v) => $seekFadeCompensation.set(v)} /></Row>}
     {(extra || early || lead || smooth) && <SectionTitle>Scrolling</SectionTitle>}

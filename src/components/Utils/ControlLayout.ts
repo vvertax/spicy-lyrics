@@ -4,7 +4,7 @@ export const QUICK_CONTROLS = [
   ["NowBarSideToggle", "Swap NowBar Side"], ["FullscreenToggle", "Fullscreen"],
   ["load-ttml", "Load TTML File"], ["LyricsManager", "Lyrics Manager"],
   ["CacheAction", "Clear Cached Lyrics"], ["karaoke", "Karaoke"], ["recording", "Recording Mode"],
-  ["subtitles", "Subtitles"], ["quote", "Create Quote Card"], ["authors", "Find Author Works"],
+  ["subtitles", "Subtitles"], ["quote", "Create Quote Card"],
   ["review", "Review Lyrics"], ["compare", "Compare TTML A/B"],
   ["SettingsToggle", "Settings"], ["Close", "Close Page"],
 ] as const;

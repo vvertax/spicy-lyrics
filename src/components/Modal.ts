@@ -5,6 +5,7 @@ type ModalDisplayOptions = {
 	onClose?: (() => void) | null;
 	closeBtn?: boolean;
 	closeOnOutsideClick?: boolean;
+	animateOpen?: boolean;
 	/** Replaces the default hide() behavior for the close button and outside-click. */
 	closeHandler?: (() => void) | null;
 	headerLeft?: Node | null;
@@ -189,7 +190,7 @@ class _HTMLGenericModal extends HTMLElement {
 	 * @param {boolean} [options.closeBtn=true] - Show modal close button
 	 * @param {boolean} [options.closeOnOutsideClick=true] - Allow closing modal by clicking outside
 	 */
-	display({ title, content, isLarge = false, onClose = null, closeBtn = true, closeOnOutsideClick = true, closeHandler = null, headerLeft = null, modalId = null, targetDocument = null }: ModalDisplayOptions): void {
+	display({ title, content, isLarge = false, onClose = null, closeBtn = true, closeOnOutsideClick = true, animateOpen = true, closeHandler = null, headerLeft = null, modalId = null, targetDocument = null }: ModalDisplayOptions): void {
 		// If a previous onClose exists, call it before displaying a new popup
 		this._clearCloseKeyListener();
 		if (typeof this._onClose === "function") {
@@ -245,13 +246,13 @@ class _HTMLGenericModal extends HTMLElement {
 			}
 			this._resetContentScroll();
 		}
+		if (!animateOpen) overlay?.classList.add("Active");
 		(targetDocument ?? this.ownerDocument).body.append(this);
 		this._setCloseHandler(hidePopup);
 
-        this._getWindow().setTimeout(() => {
-            const genericModal = this.querySelector(".sl-modal-overlay-animated");
-            if (genericModal) genericModal.classList.add("Active");
-        }, 50);
+		if (animateOpen) {
+			this._getWindow().setTimeout(() => overlay?.classList.add("Active"), 50);
+		}
 	}
 }
 customElements.define("sl-generic-modal", _HTMLGenericModal);
