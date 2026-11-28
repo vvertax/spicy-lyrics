@@ -105,7 +105,29 @@
 
 /* Quote studio: independent scroll areas for selection and preview. */
 .vv-quote-dialog { width:min(1120px,95vw); max-height:90vh; padding:0; background:#171421; border:1px solid #ffffff24; box-shadow:0 32px 120px #0009; }
-.vv-quote-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding:22px 26px; border-bottom:1px solid #ffffff12; }
+.vv-quote-header { position:relative; display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding:22px 26px; border-bottom:1px solid #ffffff12; }
+.vv-quote-header > :not(.vv-quote-logo),
+.vv-quote-preview > .vv-quote-frame { position:relative; z-index:2; }
+.vv-quote-logo {
+  position:absolute;
+  inset:0 0 auto auto;
+  z-index:1;
+  width:min(310px,52%);
+  aspect-ratio:1.25;
+  overflow:hidden;
+  color:#b696e1;
+  opacity:.17;
+  pointer-events:none;
+}
+.vv-quote-logo svg {
+  position:absolute;
+  top:-50%;
+  right:-29%;
+  width:130%;
+  height:auto;
+  fill:currentColor;
+  transform:rotate(-14deg);
+}
 .vv-quote-header h2 { font-size:22px; margin:0 0 4px; }
 .vv-quote-header p { margin:0; font-size:12px; color:#a99eb8; }
 .vv-quote-header button { background:transparent; border-color:#ffffff20; margin:0; }
@@ -400,7 +422,7 @@
 #sl-subtitle-bar .sl-subtitle-watermark svg { width:100%; height:100%; fill:currentColor; }
 #sl-subtitle-bar .sl-subtitle-stage { position:relative; min-width:0; }
 #sl-subtitle-bar .sl-subtitle-lyrics { position:relative; overflow:hidden; padding:0; mask-image:linear-gradient(transparent,#000 7px,#000 calc(100% - 7px),transparent); }
-#sl-subtitle-bar .sl-subtitle-tape { position:relative; will-change:transform; }
+#sl-subtitle-bar .sl-subtitle-tape { position:relative; will-change:transform; font-family:var(--spicy-custom-font,var(--SpicyLyrics-Font,SpicyLyrics)),"Noto Sans Georgian","VazirmatnRegular",sans-serif; }
 #sl-subtitle-bar .sl-subtitle-block { position:relative; padding:4px 10px; }
 #sl-subtitle-bar .sl-subtitle-lead { position:relative; padding-block:1px; }
 #sl-subtitle-bar .sl-subtitle-block:not(.sl-subtitle-current) .sl-subtitle-lead { opacity:.55; transition:opacity .3s; }
@@ -418,6 +440,40 @@
 #sl-subtitle-bar .line.rtl { direction:rtl; }
 #sl-subtitle-bar :is(.line,.word,.letter) { --gradient-position:-20%; --gradient-rgb:255,255,255; --gradient-alpha:.95; --gradient-alpha-end:.4; --gradient-degrees:90deg; --gradient-offset:0%; background-image:linear-gradient(var(--gradient-degrees),rgba(var(--gradient-rgb),var(--gradient-alpha)) var(--gradient-position),rgba(var(--gradient-rgb),var(--gradient-alpha-end)) calc(var(--gradient-position) + 20% + var(--gradient-offset))); background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
 #sl-subtitle-bar .line:has(.word,.letter) { background-image:none; }
+#sl-subtitle-bar [data-lyrics-type="Line"] .line {
+  --gradient-degrees:180deg;
+  width:calc(100% / 1.05);
+  transform-origin:left center;
+  transition:scale .2s cubic-bezier(.37,0,.63,1);
+}
+#sl-subtitle-bar [data-lyrics-type="Line"] .line.OppositeAligned {
+  align-self:end;
+  text-align:end;
+}
+#sl-subtitle-bar [data-lyrics-type="Line"] .line:is(.rtl:not(.OppositeAligned),.OppositeAligned:not(.rtl)) {
+  transform-origin:right center;
+}
+#sl-subtitle-bar [data-lyrics-type="Line"] .line.Active { scale:1.05; }
+#sl-subtitle-bar [data-lyrics-type="Line"] .line.NotSung { --gradient-position:-20% !important; }
+#sl-subtitle-bar [data-lyrics-type="Line"] .line.Sung { --gradient-position:100% !important; }
+#sl-subtitle-bar .sl-subtitle-lyrics:not(.BloomLineSubtitles) [data-lyrics-type="Line"] .line.Active {
+  text-shadow:0 0 var(--text-shadow-blur-radius,4px)
+    color-mix(in srgb,var(--subtitle-you-ink,#fff) var(--text-shadow-opacity,0%),transparent);
+}
+#sl-subtitle-bar .sl-subtitle-lyrics.BloomLineSubtitles [data-lyrics-type="Line"] .line {
+  background-image:none;
+  -webkit-text-fill-color:currentColor;
+  color:var(--subtitle-you-pending,#ffffff85);
+  transition:scale .35s cubic-bezier(.4,.1,0,1) .05s,color .4s cubic-bezier(.33,0,.2,1);
+}
+#sl-subtitle-bar .sl-subtitle-lyrics.BloomLineSubtitles [data-lyrics-type="Line"] .line.Active {
+  color:var(--subtitle-you-sung,#fffffff0);
+  transition:scale .5s cubic-bezier(.4,.1,0,1) .15s,color .3s cubic-bezier(.33,0,.2,1);
+}
+@media (prefers-reduced-motion:reduce) {
+  #sl-subtitle-bar [data-lyrics-type="Line"] .line { transition:none !important; }
+  #sl-subtitle-bar [data-lyrics-type="Line"] .line.Active { scale:1; }
+}
 #sl-subtitle-bar :is(.word,.letter,.letterGroup) { display:inline-block; position:relative; transform-origin:center; padding:.15em .3em; margin:-.15em -.3em; }
 /* The growth solver measures unscaled border boxes and assumes centred scale.
    Do not include decorative padding/negative margins in split-part geometry. */

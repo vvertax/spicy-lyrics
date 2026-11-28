@@ -11,6 +11,8 @@ import { $coverThemeColor } from "../../../utils/CoverTheme.ts";
 import {
   $settingsDesign,
   $vvertaxYouPalette,
+  $vvertaxYouMode,
+  $vvertaxYouCoverSaturation,
   $vvertaxYouCustomColor, $vvertaxYouSavedCover,
   $coverArtAnimation,
   $smoothSceneTransitions,
@@ -34,6 +36,8 @@ const bgModeOptions = ["default", "legacy", "auto", "artistHeader", "coverArt", 
 const bgModeLabels = ["Default", "Legacy", "Auto", "Artist Header", "Cover Art", "Color", "None (Transparent)"];
 const designDescription = "Choose the style of Spicy Lyrics windows and controls.";
 const paletteDescription = "Choose the color palette for vvertax You.";
+const themeModeDescription = "Choose light or dark surfaces for the selected palette.";
+const coverSaturationDescription = "Choose how strongly the cover colors tint the interface.";
 const fontPresets = ["Geist", "Inter", "Bricolage Grotesque", "Poppins", "Google Sans", "Spotify Mix", "Segoe UI", "Arial", "Georgia", "Verdana", "Trebuchet MS"];
 const fontOptions = [...fontPresets, FONT_FILE_FAMILY, "custom"];
 const fontLabels = [...fontPresets, "From a File", "Custom system font"];
@@ -49,11 +53,16 @@ export default function AppearanceSection({ query, sectionFilter, showHidden = f
   const revealedSetting = useRevealedContext(RevealedSettingContext);
   const settingsDesign = useStore($settingsDesign);
   const palette = normalizeVvertaxYouPalette(useStore($vvertaxYouPalette));
+  const themeMode = useStore($vvertaxYouMode) === "light" ? "light" : "dark";
+  const coverSaturation = useStore($vvertaxYouCoverSaturation) === "muted" ? "muted" : "vivid";
   const coverThemeColor = useStore($coverThemeColor);
   const coverArtAnimation = useStore($coverArtAnimation);
   const showDesign = sectionFilter !== "Background" && !showHidden;
   const designMatches = showDesign && matches(query, "Interface Design", designDescription);
   const paletteMatches = showDesign && settingsDesign === "vvertax-you" && matches(query, "Color Palette", paletteDescription);
+  const themeModeMatches = showDesign && settingsDesign === "vvertax-you" && matches(query, "Theme Mode", themeModeDescription);
+  const coverSaturationMatches = showDesign && settingsDesign === "vvertax-you" && palette === "cover" &&
+    (paletteMatches || matches(query, "Cover Palette Saturation", coverSaturationDescription));
   const smoothSceneTransitions = useStore($smoothSceneTransitions);
   const customFontEnabled = useStore($customFontEnabled);
   const customFont = useStore($customFont);
@@ -81,7 +90,7 @@ export default function AppearanceSection({ query, sectionFilter, showHidden = f
   const r10 = visible("appearance-fps-cap") && matches(query, "Animation Frame Rate", FPS_SLIDER_DESCRIPTION);
   const cover = visible("appearance-cover-art-animation") && matches(query, "Cover Art Animation", "Animate cover art changes in the NowBar.");
 
-  if (!designMatches && !paletteMatches && !scene && !r1 && !r2 && !r3 && !r4 && !r6 && !r7 && !r9 && !r10 && !cover) return null;
+  if (!designMatches && !themeModeMatches && !paletteMatches && !coverSaturationMatches && !scene && !r1 && !r2 && !r3 && !r4 && !r6 && !r7 && !r9 && !r10 && !cover) return null;
 
   return (
     <>
@@ -90,14 +99,20 @@ export default function AppearanceSection({ query, sectionFilter, showHidden = f
       {designMatches && <Row label="Interface Design" description={designDescription}>
         <Select label="Interface Design" value={settingsDesign} options={Object.keys(INTERFACE_DESIGNS)} labels={Object.values(INTERFACE_DESIGNS)} onChange={value => $settingsDesign.set(value as InterfaceDesign)} />
       </Row>}
+      {themeModeMatches && <Row label="Theme Mode" description={themeModeDescription}>
+        <Select label="Theme Mode" value={themeMode} options={["dark", "light"]} labels={["Dark", "Light"]} onChange={value => $vvertaxYouMode.set(value === "light" ? "light" : "dark")} />
+      </Row>}
       {paletteMatches && <Row label="Color Palette" description={paletteDescription} featureId="vvertaxYouPalette">
         <Select label="Color Palette" value={palette} options={Object.keys(VVERTAX_YOU_PALETTES)} labels={Object.values(VVERTAX_YOU_PALETTES)} onChange={value => $vvertaxYouPalette.set(normalizeVvertaxYouPalette(value))} />
+      </Row>}
+      {coverSaturationMatches && <Row label="Cover Palette Saturation" description={coverSaturationDescription}>
+        <Select label="Cover Palette Saturation" value={coverSaturation} options={["vivid", "muted"]} labels={["Vivid colors", "Muted colors"]} onChange={value => $vvertaxYouCoverSaturation.set(value === "muted" ? "muted" : "vivid")} />
       </Row>}
       {paletteMatches && palette === "custom" && <Row label="Palette color" description="Generate the interface colors from one HEX color." stacked><CustomPaletteColor /></Row>}
       {paletteMatches && palette === "cover" && <Row label="Cover art color" description="Follow the current track’s cover art. Saving uses this color as your custom palette.">
         <button className="sl-sp-btn" type="button" disabled={!coverThemeColor} onClick={() => {
           if (!coverThemeColor) return;
-          $vvertaxYouSavedCover.set(coverThemeColor);
+          $vvertaxYouSavedCover.set({ ...coverThemeColor, saturation: coverSaturation });
           $vvertaxYouCustomColor.set(coverThemeColor.accent);
           $vvertaxYouPalette.set("custom");
         }}>Save as custom palette</button>

@@ -103,15 +103,16 @@ function showUpdateModal(currentVersion: any, latestVersion: any, origin?: DOMRe
   });
 }
 
-export async function CheckForUpdates(force: boolean = false) {
+export async function CheckForUpdates(openDialog = false) {
   if (isDev) return;
   const latestVersion = await Session.SpicyLyrics.GetLatestVersion();
   const currentVersion = Session.SpicyLyrics.GetCurrentVersion();
   if (!Session.SpicyLyrics.IsBehind(currentVersion, latestVersion)) return;
   const releaseKey = JSON.stringify([latestVersion?.Host, latestVersion?.Text, latestVersion?.Hotfix]);
-  if (!force && shownUpdateVersion === releaseKey) return;
+  if (!openDialog && shownUpdateVersion === releaseKey) return;
 
-  presentUpdateAvailable(currentVersion, latestVersion);
+  if (openDialog) showUpdateModal(currentVersion, latestVersion);
+  else presentUpdateAvailable(currentVersion, latestVersion);
   shownUpdateVersion = releaseKey;
 }
 

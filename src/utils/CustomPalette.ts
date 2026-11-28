@@ -1,5 +1,7 @@
 type RGB = [number, number, number];
 export type HSV = { hue: number; saturation: number; value: number };
+export type CoverPaletteSaturation = "vivid" | "muted";
+export type VvertaxYouMode = "dark" | "light";
 const black: RGB = [0, 0, 0];
 const white: RGB = [255, 255, 255];
 export const DEFAULT_CUSTOM_COLOR = "#766296";
@@ -68,28 +70,40 @@ function coverTone(seed: RGB, peak: number): RGB {
   return [channel(0), channel(1), channel(2)];
 }
 
-export function customPalette(value: unknown, surfaceColor?: string | null) {
+export function customPalette(value: unknown, surfaceColor?: string | null, saturation: CoverPaletteSaturation = "vivid", mode: VvertaxYouMode = "dark") {
   const hex = normalizePaletteHex(value) ?? DEFAULT_CUSTOM_COLOR;
   const seed = hexRgb(hex);
   const surfaceSeed = surfaceColor ? mix(seed, hexRgb(surfaceColor), .25) : seed;
   const fromCover = surfaceColor !== undefined;
-  const light = !fromCover && luminance(seed) > .45;
+  const light = mode === "light";
   const base = light ? white : black;
   const ink = light ? black : white;
-  let surface = mix(mix(base, ink, light ? .015 : .065), seed, light ? .055 : .13);
+  let surface = mix(mix(base, ink, light ? .015 : .065), seed, light ? .10 : .13);
   let container = mix(mix(surface, ink, .045), seed, light ? .018 : .035);
   let high = mix(mix(surface, ink, .08), seed, light ? .035 : .065);
   let tonal = mix(mix(high, ink, .05), seed, light ? .07 : .13);
   let accent = seed;
   if (fromCover) {
     // Near-monochrome covers keep neutral surfaces and avoid amplifying pixel noise.
-    const strength = Math.min(1, (Math.max(...surfaceSeed) - Math.min(...surfaceSeed)) / 52);
-    const tone = (gray: number, peak: number) => mix([gray, gray, gray], coverTone(surfaceSeed, peak), strength);
-    surface = tone(30, 55);
-    container = tone(41, 67);
-    high = tone(51, 79);
-    tonal = tone(66, 94);
-    accent = mix(seed, coverTone(seed, 255), strength);
+    const mutedCover = saturation === "muted";
+    const strength = Math.min(1, (Math.max(...surfaceSeed) - Math.min(...surfaceSeed)) / 52) * (mutedCover ? .35 : 1);
+    const tone = (gray: number, peak: number, tint = strength) => mix([gray, gray, gray], coverTone(surfaceSeed, peak), tint);
+    if (light) {
+      surface = tone(251, 255, strength * .11);
+      container = tone(242, 255, strength * .15);
+      high = tone(234, 245, strength * .18);
+      tonal = tone(226, 232, strength * .24);
+    } else {
+      surface = tone(30, 55);
+      container = tone(41, 67);
+      high = tone(51, 79);
+      tonal = tone(66, 94);
+      accent = mix(seed, coverTone(seed, 255), strength);
+    }
+    if (mutedCover) {
+      const gray = Math.round((Math.max(...accent) + Math.min(...accent)) / 2);
+      accent = mix(accent, [gray, gray, gray], .4);
+    }
   }
   const backgrounds = [surface, container, high, tonal];
   const text = mix(ink, seed, .1);

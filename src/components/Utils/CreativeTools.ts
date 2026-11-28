@@ -416,7 +416,7 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
     doc.fonts.load('600 32px "SpicyLyrics"'),
   ]);
 
-  const svg = Icons.LyricsPage.replace(/id="[^"]*"/g, "");
+  const svg = Icons.LyricsPage.replace(/ (?:class|id)="[^"]*"/g, "");
   const logo = await loadImage(doc, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`).catch(() => null);
   const logoTint = doc.createElement("canvas"); logoTint.width = logoTint.height = 650;
   const logoCtx = logoTint.getContext("2d")!;
@@ -658,7 +658,11 @@ export async function quoteCard(doc: Document, initialLine?: number, supplied?:a
   };
   format.onchange = () => { status.textContent=""; paint(); };
   const header = doc.createElement("header"); header.className="vv-quote-header";
-  const titles = doc.createElement("div"); titles.append(heading,help); header.append(titles,close);
+  const watermark = doc.createElement("span");
+  watermark.className = "vv-quote-logo";
+  watermark.setAttribute("aria-hidden", "true");
+  watermark.innerHTML = svg;
+  const titles = doc.createElement("div"); titles.append(heading,help); header.append(watermark,titles,close);
   const body = doc.createElement("div"); body.className="vv-quote-body";
   const editor = doc.createElement("section"); editor.className="vv-quote-editor"; editor.setAttribute("aria-label","Quote selection and appearance");
   const listHeader = doc.createElement("div"); listHeader.className="vv-quote-list-header";

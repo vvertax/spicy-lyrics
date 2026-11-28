@@ -1,15 +1,19 @@
-import { customPalette, DEFAULT_CUSTOM_COLOR, normalizePaletteHex } from "./CustomPalette.ts";
+import { customPalette, DEFAULT_CUSTOM_COLOR, normalizePaletteHex, type CoverPaletteSaturation, type VvertaxYouMode } from "./CustomPalette.ts";
 
 export const INTERFACE_DESIGNS = { ruytha: "Ruytha Fork", original: "Original Spicy Lyrics", "vvertax-you": "vvertax You" } as const;
-export const VVERTAX_YOU_PALETTES = { gray: "Gray", lavender: "Lavender", green: "Green", white: "White", cover: "From cover art", custom: "Custom palette" } as const;
+export const VVERTAX_YOU_PALETTES = { gray: "Gray", lavender: "Lavender", green: "Green", cover: "From cover art", custom: "Custom palette" } as const;
+const lightPaletteSeeds = { lavender: "#7953A8", green: "#487746" };
 export type InterfaceDesign = keyof typeof INTERFACE_DESIGNS;
 export type VvertaxYouPalette = keyof typeof VVERTAX_YOU_PALETTES;
+export type SavedCoverPalette = { accent: string; shade: string | null; saturation?: CoverPaletteSaturation };
 let current: InterfaceDesign = "ruytha";
 let palette: VvertaxYouPalette = "gray";
+let mode: VvertaxYouMode = "dark";
 let customColor = DEFAULT_CUSTOM_COLOR;
 let coverColor: string | null = null;
 let coverShade: string | null = null;
-let savedCover: { accent: string; shade: string | null } | null = null;
+let coverSaturation: CoverPaletteSaturation = "vivid";
+let savedCover: SavedCoverPalette | null = null;
 const documents = new Map<Document, number>();
 const customDocuments = new WeakSet<Document>();
 const roles = Object.keys(customPalette(DEFAULT_CUSTOM_COLOR).roles);
@@ -20,17 +24,23 @@ export function normalizeVvertaxYouPalette(value: unknown): VvertaxYouPalette {
 
 function applyDesign(doc: Document) {
   doc.documentElement?.setAttribute("data-sl-design", current);
-  if (current === "vvertax-you") doc.documentElement?.setAttribute("data-sl-palette", palette);
-  else doc.documentElement?.removeAttribute("data-sl-palette");
+  if (current === "vvertax-you") {
+    doc.documentElement?.setAttribute("data-sl-palette", palette);
+    doc.documentElement?.setAttribute("data-sl-you-mode", mode);
+  } else {
+    doc.documentElement?.removeAttribute("data-sl-palette");
+    doc.documentElement?.removeAttribute("data-sl-you-mode");
+  }
   const seed = palette === "cover" ? coverColor : palette === "custom" ? customColor : null;
-  if (current === "vvertax-you" && seed) {
-    const surface = palette === "cover" ? coverShade : savedCover?.accent === seed ? savedCover.shade : undefined;
-    const { roles: colors, scheme } = customPalette(seed, surface);
+  const lightSeed = mode === "light" && (palette === "lavender" || palette === "green") ? lightPaletteSeeds[palette] : null;
+  const generatedSeed = seed ?? lightSeed;
+  if (current === "vvertax-you" && generatedSeed) {
+    const cover = palette === "cover" ? { shade: coverShade, saturation: coverSaturation } : palette === "custom" && savedCover?.accent === seed ? savedCover : null;
+    const { roles: colors } = customPalette(generatedSeed, cover?.shade, cover?.saturation, mode);
     for (const [role, rgb] of Object.entries(colors)) doc.documentElement.style.setProperty("--you-" + role, `rgb(${rgb.join(" ")})`);
-    doc.documentElement.style.setProperty("--you-scheme", scheme);
     customDocuments.add(doc);
   } else if (customDocuments.delete(doc)) {
-    for (const role of [...roles, "scheme"]) doc.documentElement.style.removeProperty("--you-" + role);
+    for (const role of roles) doc.documentElement.style.removeProperty("--you-" + role);
   }
 }
 
@@ -40,9 +50,14 @@ export function setVvertaxYouCoverColor(color: string | null, shade?: string | n
   if (current === "vvertax-you" && palette === "cover") documents.forEach((_, doc) => applyDesign(doc));
 }
 
-export function setVvertaxYouCustomColor(value: unknown, cover?: { accent: string; shade: string | null } | null): void {
+export function setCoverPaletteSaturation(value: CoverPaletteSaturation): void {
+  coverSaturation = value === "muted" ? "muted" : "vivid";
+  if (current === "vvertax-you" && palette === "cover") documents.forEach((_, doc) => applyDesign(doc));
+}
+
+export function setVvertaxYouCustomColor(value: unknown, cover?: SavedCoverPalette | null): void {
   const accent = normalizePaletteHex(cover?.accent);
-  savedCover = accent ? { accent, shade: normalizePaletteHex(cover?.shade) } : null;
+  savedCover = accent ? { accent, shade: normalizePaletteHex(cover?.shade), saturation: cover?.saturation } : null;
   customColor = normalizePaletteHex(value) ?? DEFAULT_CUSTOM_COLOR;
   if (current === "vvertax-you" && palette === "custom") documents.forEach((_, doc) => applyDesign(doc));
 }
@@ -55,6 +70,11 @@ export function setInterfaceDesign(value: unknown): void {
 
 export function setVvertaxYouPalette(value: unknown): void {
   palette = normalizeVvertaxYouPalette(value);
+  if (current === "vvertax-you") documents.forEach((_, doc) => applyDesign(doc));
+}
+
+export function setVvertaxYouMode(value: unknown): void {
+  mode = value === "light" ? "light" : "dark";
   if (current === "vvertax-you") documents.forEach((_, doc) => applyDesign(doc));
 }
 

@@ -170,7 +170,7 @@ export default function SettingsPanel({ onOpenHiddenSettings, onManageAnimator, 
                 {(searching || favoritesOnly || sectionFilter === "Sources") && <div className="sl-sp-card"><SourcesSection query={query} sectionFilter={filter} /></div>}
                 {(searching || favoritesOnly || sectionFilter === "Advanced") && <div className="sl-sp-card"><DeveloperSection query={query} sectionFilter={filter} onOpenHiddenSettings={onOpenHiddenSettings ?? (() => {})} /></div>}
                 {favoritesOnly && <div className="sl-sp-card"><ExperimentSettings advancedOnly showBuiltIn /></div>}
-                {(searching || sectionFilter === "Experiments") && <div className="sl-sp-card"><ExperimentSettings title advancedOnly showBuiltIn query={query} /></div>}
+                {(searching || sectionFilter === "Experiments") && <ExperimentSettings grouped advancedOnly showBuiltIn query={query} />}
                 {!searching && sectionFilter === "About" && <Footer />}
                 {!searching && sectionFilter === "Advanced" && <>
                   <SettingsGroup title="TTML Reviewer" {...groupProps("TTML Reviewer")}><ReviewerPane /></SettingsGroup>

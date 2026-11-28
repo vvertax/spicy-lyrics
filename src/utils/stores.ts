@@ -1,5 +1,5 @@
-import { registerDesignDocument, setInterfaceDesign, setVvertaxYouPalette, setVvertaxYouCustomColor, type InterfaceDesign, type VvertaxYouPalette } from "./InterfaceDesign.ts";
-import { DEFAULT_CUSTOM_COLOR } from "./CustomPalette.ts";
+import { registerDesignDocument, setInterfaceDesign, setVvertaxYouPalette, setVvertaxYouMode, setVvertaxYouCustomColor, setCoverPaletteSaturation, type InterfaceDesign, type VvertaxYouPalette, type SavedCoverPalette } from "./InterfaceDesign.ts";
+import { DEFAULT_CUSTOM_COLOR, type CoverPaletteSaturation, type VvertaxYouMode } from "./CustomPalette.ts";
 import { settingsHistory } from "./SettingsHistory.ts";
 import { atom, computed, type WritableAtom } from "nanostores";
 import { ProjectVersion } from "../../project/config.ts";
@@ -36,6 +36,11 @@ function migrateSettingsKeys(blob: Record<string, any>): Record<string, any> {
     "experiment:duetLinePadding": "duetLinePadding",
   };
   let changed = false;
+  if (blob.vvertaxYouPalette === "white") {
+    blob.vvertaxYouPalette = "gray";
+    blob.vvertaxYouMode ??= "light";
+    changed = true;
+  }
   if ("experiment:subtitleBar" in blob || "subtitlePanelVisible" in blob) {
     blob.subtitlesEnabled ??= blob["experiment:subtitleBar"] === true && blob.subtitlePanelVisible !== false;
     delete blob["experiment:subtitleBar"];
@@ -440,13 +445,17 @@ export const $prefetchNextLyrics = persistAtom<boolean>("prefetchNextLyrics", tr
 /** Settings appearance only; lyric rendering keeps its own style. */
 export const $settingsDesign = persistAtom<InterfaceDesign>("settingsDesign", "ruytha");
 export const $vvertaxYouPalette = persistAtom<VvertaxYouPalette>("vvertaxYouPalette", "gray");
+export const $vvertaxYouMode = persistAtom<VvertaxYouMode>("vvertaxYouMode", "dark");
+export const $vvertaxYouCoverSaturation = persistAtom<CoverPaletteSaturation>("vvertaxYouCoverSaturation", "vivid");
 export const $vvertaxYouCustomColor = persistAtom("vvertaxYouCustomColor", DEFAULT_CUSTOM_COLOR);
 
-export const $vvertaxYouSavedCover = persistAtom<{ accent: string; shade: string | null } | null>("vvertaxYouSavedCover", null);
+export const $vvertaxYouSavedCover = persistAtom<SavedCoverPalette | null>("vvertaxYouSavedCover", null);
 const applyCustomPalette = () => setVvertaxYouCustomColor($vvertaxYouCustomColor.get(), $vvertaxYouSavedCover.get());
 $vvertaxYouSavedCover.listen(applyCustomPalette);
 $vvertaxYouCustomColor.subscribe(applyCustomPalette);
 $vvertaxYouPalette.subscribe(setVvertaxYouPalette);
+$vvertaxYouMode.subscribe(setVvertaxYouMode);
+$vvertaxYouCoverSaturation.subscribe(setCoverPaletteSaturation);
 $settingsDesign.subscribe(setInterfaceDesign);
 if (typeof document !== "undefined") registerDesignDocument(document);
 

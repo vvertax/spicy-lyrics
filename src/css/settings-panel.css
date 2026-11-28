@@ -534,6 +534,10 @@ sl-generic-modal.SpicyLyricsModal .sl-modal-overlay {
         width: 100%;
         flex-shrink: 1;
       }
+
+      .sl-sp-btn-group {
+        justify-content: flex-start;
+      }
     }
   }
 

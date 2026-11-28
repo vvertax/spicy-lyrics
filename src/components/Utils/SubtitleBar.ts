@@ -4,7 +4,7 @@ import { createSubtitleReel } from "./SubtitleReel.ts";
 import { createSubtitlePresence } from "./SubtitlePresence.ts";
 import { onAnimationFrame } from "../../utils/AnimationFrameLoop.ts";
 import { Icons } from "../Styling/Icons.ts";
-import { $subtitlesEnabled, $playbackOffset, $songPlaybackOffsets, $seekFadeCompensation, $uiLanguage, $simpleLyricsMode } from "../../utils/stores.ts";
+import { $subtitlesEnabled, $playbackOffset, $songPlaybackOffsets, $seekFadeCompensation, $uiLanguage, $simpleLyricsMode, $spaceGravityMode, isBloomRenderer } from "../../utils/stores.ts";
 import { effectiveOffset } from "../../utils/Lyrics/PlaybackOffsets.ts";
 import { getDisplayedLyrics } from "../../utils/Lyrics/DisplayedLyrics.ts";
 import fetchLyrics from "../../utils/Lyrics/fetchLyrics.ts";
@@ -52,6 +52,7 @@ export function initSubtitleBar() {
     let uri: string | undefined, lines: SubtitleLine[] = [], backingLines: SubtitleLine[] = [], generation = 0, disposed = false;
     let source: any = null, loading = false, footer: Element | null = null;
     let unsubscribeFrame: (() => void) | undefined, simpleMode: boolean | undefined;
+    let lineStyle: "spring" | "bloom" = "spring";
     const reel = createSubtitleReel(lyrics, line => seek(line));
     const clearRenderer = () => { reel.clear(); simpleMode = undefined; };
     const presence = createSubtitlePresence(bar, stage, clearRenderer);
@@ -71,9 +72,15 @@ export function initSubtitleBar() {
       const { current, next } = subtitleAt(lines, position);
       const activeBacking = subtitleBackingAt(backingLines, position);
       if (!current && !next && !activeBacking.length) { hide(); return; }
-      if (simpleMode !== $simpleLyricsMode.get()) { reel.clear(); simpleMode = $simpleLyricsMode.get(); }
+      const nextLineStyle = source?.Type === "Line" && isBloomRenderer() && !$spaceGravityMode.get() ? "bloom" : "spring";
+      if (simpleMode !== $simpleLyricsMode.get() || lineStyle !== nextLineStyle) {
+        reel.clear();
+        simpleMode = $simpleLyricsMode.get();
+        lineStyle = nextLineStyle;
+      }
       lyrics.classList.toggle("SimpleLyricsMode", simpleMode);
-      reel.update(lines, current, next, activeBacking, source, position);
+      lyrics.classList.toggle("BloomLineSubtitles", lineStyle === "bloom");
+      reel.update(lines, current, next, activeBacking, source, position, lineStyle);
     };
     const refresh = async () => {
       const requested = SpotifyPlayer.GetUri();

@@ -31,6 +31,14 @@ export default function SourcesSection({ query, sectionFilter, showHidden = fals
     {sources && <Row label="Manage Sources" description="Manage lyric source priority and availability."><button className="sl-sp-btn" onClick={OpenLyricsSourcesManager}>Manage</button></Row>}
     {database && <Row label="Browse TTML Database" description="Open the local TTML database manager."><button className="sl-sp-btn" onClick={OpenTTMLDatabasePanelFromSettings}>Browse</button></Row>}
     {cacheButton && <Row settingId="advanced-cache-button" label="Lyrics View Cache Button" description="Show selected cache action in the lyrics view controls."><div className="sl-sp-btn-group"><Select value={lyricsCacheAction} options={LYRICS_CACHE_ACTIONS.map((action) => action.value)} labels={LYRICS_CACHE_ACTIONS.map((action) => action.label)} onChange={(value) => $lyricsCacheAction.set(normalizeLyricsCacheAction(value))} /><Toggle checked={showLyricsCacheActionButton} onChange={(value) => $showLyricsCacheActionButton.set(value)} /></div></Row>}
-    {cacheActions && <Row settingId="advanced-cache-actions" label="Cache Actions" description="Clear all current-song caches, clear current in-memory lyrics, or clear stored lyrics cache."><div className="sl-sp-btn-group"><button className="sl-sp-btn" onClick={() => void RunLyricsCacheAction("all-current", true)}>Clear All</button><button className="sl-sp-btn" onClick={() => void RunLyricsCacheAction("current-state", true)}>Clear Current Song</button><button className="sl-sp-btn" onClick={() => void RunLyricsCacheAction("stored-cache", true)}>Clear Cache</button></div></Row>}
+    {cacheActions && (
+      <Row settingId="advanced-cache-actions" label="Cache Actions" description="Clear all current-song caches, clear current in-memory lyrics, or clear stored lyrics cache." stacked>
+        <div className="sl-sp-btn-group">
+          <button type="button" className="sl-sp-btn" onClick={() => void RunLyricsCacheAction("all-current", true)}>Clear All</button>
+          <button type="button" className="sl-sp-btn" onClick={() => void RunLyricsCacheAction("current-state", true)}>Clear Current Song</button>
+          <button type="button" className="sl-sp-btn" onClick={() => void RunLyricsCacheAction("stored-cache", true)}>Clear Cache</button>
+        </div>
+      </Row>
+    )}
   </>;
 }

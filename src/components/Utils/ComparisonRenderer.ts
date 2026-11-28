@@ -1,5 +1,6 @@
 import { comparisonLineSources } from "./TTMLDrop.ts";
 import { createLyricsAnimationSession } from "../../utils/Lyrics/Animator/Lyrics/LyricsAnimator.ts";
+import { createBloomAnimationSession } from "../../utils/Lyrics/Animator/Lyrics/BloomAnimator.ts";
 import { getLyricsBetweenShow, type LyricsSyllable } from "../../utils/Lyrics/lyrics.ts";
 import Emphasize from "../../utils/Lyrics/Applyer/Utils/Emphasize.ts";
 import { IsLetterCapable, MinLetterCapableDuration } from "../../utils/Lyrics/Applyer/Utils/IsLetterCapable.ts";
@@ -13,12 +14,12 @@ import { comparisonTiming } from "./ReviewModel.ts";
 
 /** The same DOM vocabulary and animator as the main lyrics, with a private model. */
 export function renderComparisonLyrics(view:HTMLElement, data:any, seek:(index:number,start:number)=>void, options:{
-  backgroundOnly?:boolean; useTrackOffset?:boolean;
+  backgroundOnly?:boolean; useTrackOffset?:boolean; subtitleLineStyle?:"spring"|"bloom";
   animator?: { createSession: typeof createLyricsAnimationSession; emphasize: typeof Emphasize;
     isLetterCapable: (length: number, duration: number, background: boolean) => boolean;
     minLetterDuration: typeof MinLetterCapableDuration };
 }={}) {
-  const { createSession = createLyricsAnimationSession, emphasize = Emphasize,
+  const { createSession = options.subtitleLineStyle === "bloom" && data.Type === "Line" ? createBloomAnimationSession : createLyricsAnimationSession, emphasize = Emphasize,
     minLetterDuration = MinLetterCapableDuration } = options.animator ?? {};
   const isLetterCapable = options.animator?.isLetterCapable ?? IsLetterCapable;
   const doc=view.ownerDocument;
@@ -38,7 +39,8 @@ export function renderComparisonLyrics(view:HTMLElement, data:any, seek:(index:n
     element.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();seek(index,timing.start);}};
     if(background)element.classList.add('bg-line');
     const model:LyricsSyllable={HTMLElement:element,StartTime:timing.start,EndTime:timing.end,TotalTime:timing.end-timing.start,Syllables:{Lead:[]},BGLine:background};
-    const parts=source.Lead?.Syllables??source.Syllables??[];
+    const subtitleLine = type === "Line" && options.subtitleLineStyle !== undefined;
+    const parts=subtitleLine ? [] : source.Lead?.Syllables??source.Syllables??[];
     const segments:DiffRow["segments"]=[];
     let group:HTMLElement|null=null;
     parts.forEach((part:any,index:number)=>{
@@ -67,7 +69,11 @@ export function renderComparisonLyrics(view:HTMLElement, data:any, seek:(index:n
       if(join||group){if(!group){group=doc.createElement('span');group.className='word-group';element.append(group);}group.append(word);}else element.append(word);
       if(!join){group=null;if(!last&&!/\s$/.test(text))element.append(doc.createTextNode(' '));}
     });
-    if(!parts.length)element.textContent=quoteLineText(source)||'♪';
+    if(!parts.length){
+      const text=quoteLineText(source)||'♪';
+      element.textContent=subtitleLine ? StripZeroWidth(text) : text;
+      if(subtitleLine && isRtl(text))element.classList.add('rtl');
+    }
     if(source.OppositeAligned)element.classList.add('OppositeAligned');
     lines.push(model);container.append(element);
     const row:DiffRow={element,...timing,words:[],sourceIndex:index,backgroundIndex,segments};

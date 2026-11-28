@@ -74,7 +74,7 @@
   --you-on-tonal: #c5edbd;
 }
 
-:root[data-sl-design="vvertax-you"][data-sl-palette="white"] {
+:root[data-sl-design="vvertax-you"][data-sl-you-mode="light"] {
   --you-surface: #fff;
   --you-container: #f3f3f3;
   --you-container-high: #e8e8e8;
@@ -215,9 +215,10 @@
     border-radius:24px;
     box-shadow:0 6px 18px rgb(0 0 0 / .27);
     backdrop-filter:none;
-    --subtitle-you-sung:var(--you-text);
-    --subtitle-you-pending:var(--you-muted);
-    --subtitle-you-next:var(--you-muted);
+    --subtitle-you-ink:light-dark(#1b1b1b,#fafafa);
+    --subtitle-you-sung:var(--subtitle-you-ink);
+    --subtitle-you-pending:color-mix(in srgb,var(--you-primary) 66%,var(--you-container));
+    --subtitle-you-next:color-mix(in srgb,var(--you-primary) 58%,var(--you-container));
 
     .sl-subtitle-artwork { background:var(--you-container-high); color:var(--you-primary); }
     .sl-subtitle-watermark { color:var(--you-primary); opacity:.12; }
@@ -226,14 +227,14 @@
       --subtitle-you-sung:var(--subtitle-you-next);
       --subtitle-you-pending:var(--subtitle-you-next);
     }
-    :is(.line:not(:has(.word,.letter)),.word,.letter) {
+    :is(.line:not(:has(.word,.letter)),.word,.letter):not(:where(.BloomLineSubtitles [data-lyrics-type="Line"] .line)) {
       background-image:linear-gradient(var(--gradient-degrees),
         var(--subtitle-you-sung) var(--gradient-position),
         var(--subtitle-you-pending) calc(var(--gradient-position) + 20% + var(--gradient-offset)));
     }
     .line.Active :is(.word,.letter,.letterGroup) {
       text-shadow:0 0 var(--text-shadow-blur-radius,0px)
-        color-mix(in srgb,var(--you-primary) var(--text-shadow-opacity,0%),transparent);
+        color-mix(in srgb,var(--subtitle-you-ink) var(--text-shadow-opacity,0%),transparent);
     }
     .sl-subtitle-actions button {
       color:var(--you-on-tonal); background:var(--you-tonal); border-color:var(--you-outline);
@@ -568,6 +569,7 @@
     --quote-control-accent: var(--you-primary);
     --quote-control-border: var(--you-divider);
     scrollbar-color: var(--you-outline) transparent;
+    .vv-quote-logo { color: var(--you-primary); }
     :is(header, footer, .vv-quote-editor, .vv-quote-lines, .vv-quote-option) { border-color: var(--you-divider); }
     :is(p, .vv-quote-editor > label, .vv-quote-audio small, .vv-quote-line-number, .vv-quote-counter, .vv-quote-dimensions) { color: var(--you-muted); }
     .vv-quote-preview { background: var(--you-surface); }
@@ -642,12 +644,6 @@
 }
 
 :root[data-sl-design="vvertax-you"][data-sl-palette="gray"] {
-  #sl-subtitle-bar {
-    --subtitle-you-sung:#fafafa;
-    --subtitle-you-pending:#969696;
-    --subtitle-you-next:#a6a6a6;
-  }
-
   sl-generic-modal.SpicyLyricsModal .sl-modal.slmodal-settingsPanel .sl-modal-header h1::before {
     filter: grayscale(1);
     color: var(--you-muted);

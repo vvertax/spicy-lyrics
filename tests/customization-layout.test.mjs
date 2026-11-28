@@ -15,16 +15,19 @@ test("a single HEX produces deterministic, legible colors in both schemes", () =
   assert.equal(normalizePaletteHex("#F02"), null);
   assert.equal(normalizePaletteHex("#123456;"), null);
   for (const hex of ["#010101", "#FEFEFE", "#0000FF", "#FF00FF", "#FF0000", "#00FF00", "#664B86", "#71A5F9"]) {
-    const palette = customPalette(hex);
-    assert.deepEqual(palette, customPalette(hex.toLowerCase()));
-    const r = palette.roles;
-    for (const bg of [r.surface, r.container, r["container-high"], r.tonal]) {
-      assert.ok(paletteContrast(r.text, bg) >= 4.5);
-      assert.ok(paletteContrast(r.muted, bg) >= 4.5);
-      assert.ok(paletteContrast(r.outline, bg) >= 3);
+    for (const mode of ["dark", "light"]) {
+      const palette = customPalette(hex, undefined, undefined, mode);
+      assert.equal(palette.scheme, mode);
+      assert.deepEqual(palette, customPalette(hex.toLowerCase(), undefined, undefined, mode));
+      const r = palette.roles;
+      for (const bg of [r.surface, r.container, r["container-high"], r.tonal]) {
+        assert.ok(paletteContrast(r.text, bg) >= 4.5);
+        assert.ok(paletteContrast(r.muted, bg) >= 4.5);
+        assert.ok(paletteContrast(r.outline, bg) >= 3);
+      }
+      assert.ok(paletteContrast(r["on-primary"], r.primary) >= 4.5);
+      assert.ok(paletteContrast(r.divider, r.container) < paletteContrast(r.outline, r.container));
     }
-    assert.ok(paletteContrast(r["on-primary"], r.primary) >= 4.5);
-    assert.ok(paletteContrast(r.divider, r.container) < paletteContrast(r.outline, r.container));
   }
   const { roles } = customPalette("#71A5F9");
   assert.ok(roles.tonal[2] - roles.tonal[0] > 20);
@@ -40,11 +43,23 @@ test("cover palettes retain the artwork hue on dark surfaces without sacrificing
   }
   assert.ok(paletteContrast(roles["on-primary"], roles.primary) >= 4.5);
   assert.ok(roles.primary[2] - roles.primary[0] >= 60);
+  const muted = customPalette("#4B5387", null, "muted").roles;
+  for (const role of ["surface", "container", "container-high", "tonal"]) {
+    assert.ok(muted[role][2] > muted[role][0], role);
+    assert.ok(muted[role][2] - muted[role][0] < roles[role][2] - roles[role][0], role);
+    assert.ok(paletteContrast(muted.primary, muted[role]) >= 4.5, role);
+  }
+  assert.ok(muted.primary[2] - muted.primary[0] < roles.primary[2] - roles.primary[0]);
   const mixed = customPalette("#4B5387", "#995524").roles.surface;
   assert.ok(mixed[2] > mixed[0]);
   const monochrome = customPalette("#FFFFFF", null).roles;
   assert.equal(new Set(monochrome.surface).size, 1);
   assert.ok(paletteContrast(monochrome.muted, monochrome.tonal) >= 4.5);
+  const lightVivid = customPalette("#4B5387", null, "vivid", "light").roles;
+  const lightMuted = customPalette("#4B5387", null, "muted", "light").roles;
+  assert.ok(lightVivid.surface.every(channel => channel > 200));
+  assert.ok(lightVivid.surface[2] - lightVivid.surface[0] > lightMuted.surface[2] - lightMuted.surface[0]);
+  assert.ok(paletteContrast(lightVivid.primary, lightVivid.tonal) >= 4.5);
 });
 
 test("picker preserves a saved HEX across RGB and HSV and keeps the chosen hue on gray", () => {

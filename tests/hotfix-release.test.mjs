@@ -72,9 +72,11 @@ test("only safe, non-negative integer counters are accepted", () => {
   }
 });
 
-test("the update checker announces each hotfix once and keeps the public version number", async () => {
+test("automatic checks announce each update once and manual checks open its dialog", async () => {
   const notices = [];
+  const dialogs = [];
   globalThis.hotfixTestNotices = notices;
+  globalThis.hotfixTestDialogs = dialogs;
   globalThis.Spicetify = { LocalStorage: { get: () => null } };
   globalThis.window = { setTimeout, clearTimeout, _spicy_lyrics_metadata: { LoadedHotfix: 0, LoadedApiHost: "lrc.vvrtx.lol" } };
   let remoteVersion = "1.12.0", counter = "0", counterExists = true;
@@ -82,18 +84,17 @@ test("the update checker announces each hotfix once and keeps the public version
     ? (counterExists ? new Response(counter) : new Response(null, { status: 404 }))
     : new Response(remoteVersion);
   const stubs = {
-    react: "export default {};",
     sonner: "export const toast = (title, {description}) => globalThis.hotfixTestNotices.push({title,description});",
     "Defaults.ts": "export const isDev = false;",
     "stores.ts": 'export const $spicyLyricsVersion = { get: () => "1.12.0" };',
     "Global.ts": "export default {};",
-    "NoticeDialog.tsx": "export const NoticeLink = () => {}, showNotice = () => {};",
+    "NoticeDialog.tsx": "export const NoticeLink = () => {}, showNotice = dialog => globalThis.hotfixTestDialogs.push(dialog);",
     "UpdateDialog.tsx": "export const releaseNotesUrl = () => {};",
   };
   const { outputFiles } = await build({
     entryPoints: ["src/utils/version/CheckForUpdates.tsx"], bundle: true, write: false, platform: "node", format: "esm",
     plugins: [{ name: "hotfix-checker-fixture", setup(b) {
-      b.onResolve({ filter: /(^react$|^sonner$|\/(Defaults|stores|Global)\.ts$|\/(NoticeDialog|UpdateDialog)\.tsx$)/ },
+      b.onResolve({ filter: /(^sonner$|\/(Defaults|stores|Global)\.ts$|\/(NoticeDialog|UpdateDialog)\.tsx$)/ },
         ({ path }) => ({ path: path.split("/").at(-1), namespace: "stub" }));
       b.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: stubs[path] }));
     } }],
@@ -108,13 +109,22 @@ test("the update checker announces each hotfix once and keeps the public version
   counter = "2";
   await CheckForUpdates();
   assert.deepEqual(notices.at(-1), { title: "Update available for 1.12.0", description: "Fix #2" });
+  assert.deepEqual(dialogs, []);
+  await CheckForUpdates(true);
+  assert.equal(dialogs[0].title, "Update available for 1.12.0");
+  assert.equal(dialogs[0].primary.label, "Update and reload");
+  assert.equal(notices.length, 2);
   window._spicy_lyrics_metadata.LoadedHotfix = 2;
   await CheckForUpdates(true);
   assert.equal(notices.length, 2);
+  assert.equal(dialogs.length, 1);
   remoteVersion = "1.13.0";
   counterExists = false;
   await CheckForUpdates();
   assert.equal(notices.at(-1).title, "Spicy Lyrics 1.13.0 is out");
+  await CheckForUpdates(true);
+  assert.equal(dialogs[1].title, "Version 1.13.0 is out");
+  assert.equal(notices.length, 3);
 });
 
 test("startup confirms a newly installed fix once and preserves the normal version notice", async () => {

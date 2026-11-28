@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.1
+
+- Add light and dark modes to vvertax You for every palette. Dark is the default. Replace the White palette with Gray in light mode.
+- Resize the subtitles panel as wrapped lines scroll away or only one lyric remains. Match the main lyrics view's Spring and Bloom animations for line-synced subtitles.
+- Apply the selected lyrics font to subtitles. Keep word glow neutral and use a muted palette tint for unsung text in vvertax You.
+- Group Experiments into Lyrics, Background, and Player, following Spicy Lyrics 6.5.10.
+- Let users choose vivid or muted colors for the From Cover Art palette.
+- Open the update confirmation directly from About and let cache actions wrap below their description.
+- Add a palette-aware Spicy Lyrics watermark to the quote editor.
+
 ## 1.13.0
 
 - Add Scene Designer (Alpha) under Experiments. Move the cover art, lyrics, timeline, and controls, and save separate layouts for the lyrics page and Cinema View.

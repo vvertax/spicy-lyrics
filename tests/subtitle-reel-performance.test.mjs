@@ -8,7 +8,7 @@ const doc={defaultView:win,createElement:()=>element()};
 function element(){
  return {ownerDocument:doc,children:[],style:{},classList:{toggle(){}},setAttribute(){},
  get offsetTop(){reads++;return 0},get offsetHeight(){reads++;return 32},
- getBoundingClientRect(){reads++;return{top:0,height:50}},
+ getBoundingClientRect(){reads++;return{top:0,bottom:50,height:50}},
  append(...nodes){for(const n of nodes){n.remove();n.parentElement=this;this.children.push(n)}},
  insertBefore(node,ref){node.remove();node.parentElement=this;const i=this.children.indexOf(ref);this.children.splice(i<0?this.children.length:i,0,node)},
  remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this);this.parentElement=null},

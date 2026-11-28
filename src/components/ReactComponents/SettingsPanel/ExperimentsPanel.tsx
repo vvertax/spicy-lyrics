@@ -1,6 +1,6 @@
 import { $ttmlReviewer } from "../../../utils/ttmlReviewer.ts";
 import { useStore } from "@nanostores/react";
-import { $experiment, $experimentOverrides, $experimentsSyncing, forcedExperimentState, getAdvancedExperiments, getVisibleExperiments, RefreshExperimentOverrides, setExperiment, type ExperimentId, type ResolvedExperiment } from "../../../utils/experiments.ts";
+import { $experiment, $experimentOverrides, $experimentsSyncing, EXPERIMENT_CATEGORIES, forcedExperimentState, getAdvancedExperiments, getVisibleExperiments, RefreshExperimentOverrides, setExperiment, type ExperimentCategory, type ExperimentId, type ResolvedExperiment } from "../../../utils/experiments.ts";
 import { useEffect } from "react";
 import { $enableExperimentalWordSync, $externalCinemaLyricsAllowed } from "../../../utils/stores.ts";
 import { matches, Row, SectionTitle, Toggle } from "./components.tsx";
@@ -18,28 +18,36 @@ const experimentSettingIds: Partial<Record<ExperimentId, string>> = {
 export default function ExperimentsPanel({ experimentIds, advancedOnly = false, showBuiltIn = true }: { experimentIds?: readonly ExperimentId[]; advancedOnly?: boolean; showBuiltIn?: boolean }) {
   return <div style={{ padding: "8px 0" }} className="slm w-40">
     <p className="sl-sp-experiments-note">These features are still being shaped. Toggle one off if you prefer how things worked before.</p>
-    <ExperimentSettings experimentIds={experimentIds} advancedOnly={advancedOnly} showBuiltIn={showBuiltIn} />
+    <ExperimentSettings experimentIds={experimentIds} advancedOnly={advancedOnly} showBuiltIn={showBuiltIn} grouped={!experimentIds} />
   </div>;
 }
 
-export function ExperimentSettings({ title = false, experimentIds, advancedOnly = false, showBuiltIn = true, query = "" }: { query?:string; title?: boolean; experimentIds?: readonly ExperimentId[]; advancedOnly?: boolean; showBuiltIn?: boolean }) {
+export function ExperimentSettings({ grouped = false, experimentIds, advancedOnly = false, showBuiltIn = true, query = "" }: { query?: string; grouped?: boolean; experimentIds?: readonly ExperimentId[]; advancedOnly?: boolean; showBuiltIn?: boolean }) {
   useStore($experimentOverrides);
   useEffect(() => { void RefreshExperimentOverrides(); }, []);
   const experimentalWordSync = useStore($enableExperimentalWordSync);
   const externalCinemaLyricsAllowed = useStore($externalCinemaLyricsAllowed);
   const experiments = advancedOnly ? getAdvancedExperiments() : getVisibleExperiments();
 
-  const filtered=experiments.filter(exp=>(!experimentIds||experimentIds.includes(exp.id))&&matches(query,exp.label,exp.description));
-  if(!filtered.length&&(!showBuiltIn||(!matches(query,"Enable Cinema Lyrics Window","Show or hide the Cinema Lyrics button in the playback bar.")&&!matches(query,"Experimental Word Sync","Estimate word sync for line or static lyrics."))))return null;
-  return (
-    <>
-      {title && <SectionTitle>Experiments</SectionTitle>}
-      {filtered.map((exp) => (
-        <ExperimentRow key={exp.id} experiment={exp} />
-      ))}
-      {showBuiltIn && <>{matches(query,"Enable Cinema Lyrics Window","Show or hide the Cinema Lyrics button in the playback bar.") && <Row
-        label="Enable Cinema Lyrics Window"
-        description="Show or hide the Cinema Lyrics button in the playback bar."
+  const matchesExperiment = (category: ExperimentCategory, label: string, description: string) => {
+    const categoryTitle = EXPERIMENT_CATEGORIES.find(group => group.id === category)?.title;
+    return matches(query, label, description) || (grouped && Boolean(categoryTitle && matches(query, categoryTitle)));
+  };
+  const rows = experiments.filter(exp => (!experimentIds || experimentIds.includes(exp.id)) &&
+    matchesExperiment(exp.category ?? "lyrics", exp.label, exp.description)).map(exp => ({
+      category: exp.category ?? "lyrics",
+      element: <ExperimentRow key={exp.id} experiment={exp} />,
+    }));
+  const cinemaLabel = "Enable Cinema Lyrics Window";
+  const cinemaDescription = "Show or hide the Cinema Lyrics button in the playback bar.";
+  const wordSyncLabel = "Experimental Word Sync";
+  const wordSyncDescription = "Estimate word sync for line or static lyrics.";
+  if (showBuiltIn && matchesExperiment("player", cinemaLabel, cinemaDescription)) {
+    rows.push({ category: "player", element: (
+      <Row
+        key="cinema"
+        label={cinemaLabel}
+        description={cinemaDescription}
         labelAccessory={
           <a
             className="sl-sp-help-link"
@@ -53,12 +61,26 @@ export function ExperimentSettings({ title = false, experimentIds, advancedOnly 
         }
       >
         <Toggle checked={externalCinemaLyricsAllowed} onChange={(v) => $externalCinemaLyricsAllowed.set(v)} />
-      </Row>}
-      {matches(query,"Experimental Word Sync","Estimate word sync for line or static lyrics.") && <Row label="Experimental Word Sync" description="Estimate word sync for line or static lyrics.">
+      </Row>
+    ) });
+  }
+  if (showBuiltIn && matchesExperiment("lyrics", wordSyncLabel, wordSyncDescription)) {
+    rows.push({ category: "lyrics", element: (
+      <Row key="word-sync" label={wordSyncLabel} description={wordSyncDescription}>
         <Toggle checked={experimentalWordSync} onChange={(v) => $enableExperimentalWordSync.set(v)} />
-      </Row>}</>}
-    </>
-  );
+      </Row>
+    ) });
+  }
+
+  if (!grouped) return <>{rows.map(row => row.element)}</>;
+  return <>{EXPERIMENT_CATEGORIES.map(({ id, title }) => {
+    const categoryRows = rows.filter(row => row.category === id);
+    if (!categoryRows.length) return null;
+    return <section className="sl-sp-card" key={id} aria-label={title}>
+      <SectionTitle>{title}</SectionTitle>
+      {categoryRows.map(row => row.element)}
+    </section>;
+  })}</>;
 }
 
 function ExperimentRow({ experiment }: { experiment: ResolvedExperiment }) {

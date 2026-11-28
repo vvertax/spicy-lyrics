@@ -23,7 +23,7 @@ export function createSubtitleReel(viewport: HTMLElement, seek: (line: SubtitleL
   };
   return {
     update(lines: SubtitleLine[], current: SubtitleLine | undefined, next: SubtitleLine | undefined,
-      backing: SubtitleLine[], data: any, position: number) {
+      backing: SubtitleLine[], data: any, position: number, lineStyle: "spring" | "bloom" = "spring") {
       // A held lyric needs only its production animator. Do not flush style/layout
       // or reconcile the tape on every letter/spring frame.
       if (!dirty && current === lastCurrent && next === lastNext && !backing.length && !lastBackingCount) {
@@ -55,7 +55,8 @@ export function createSubtitleReel(viewport: HTMLElement, seek: (line: SubtitleL
         const lead = doc.createElement("div"); lead.className = "sl-subtitle-lead"; lead.hidden = !line.text;
         const bgHost = doc.createElement("div"); bgHost.className = "sl-subtitle-backing"; bgHost.hidden = true;
         block.append(lead, bgHost);
-        const session = renderComparisonLyrics(lead, { ...data, Content: line.text ? [{ ...line.source, Background: [] }] : [] }, () => seek(line));
+        const session = renderComparisonLyrics(lead, { ...data, Content: line.text ? [{ ...line.source, Background: [] }] : [] }, () => seek(line),
+          { subtitleLineStyle: data.Type === "Line" ? lineStyle : undefined });
         session.rows.forEach(row => row.element.setAttribute("aria-label", line.text));
         entries.set(line, { block, lead, backing: bgHost, session, bg: createSubtitleBacking(bgHost, seek, renderComparisonLyrics) });
         changed = true;
@@ -75,9 +76,12 @@ export function createSubtitleReel(viewport: HTMLElement, seek: (line: SubtitleL
         dirty = false;
         const tapeTop = tape.getBoundingClientRect().top;
         const focus = current ? entries.get(current) : undefined;
-        let top = focus ? focus.lead.getBoundingClientRect().top - tapeTop : Infinity;
-        let bottom = focus ? focus.block.offsetTop + focus.block.offsetHeight : 0;
-        if (next) { const upcoming = entries.get(next)!; bottom = Math.max(bottom, upcoming.lead.offsetTop + upcoming.lead.offsetHeight + upcoming.block.offsetTop); }
+        const upcoming = next ? entries.get(next) : undefined;
+        const firstLead = focus ?? upcoming;
+        let top = firstLead ? firstLead.lead.getBoundingClientRect().top - tapeTop : Infinity;
+        let bottom = 0;
+        if (focus) bottom = focus.block.getBoundingClientRect().bottom - tapeTop;
+        if (upcoming) bottom = Math.max(bottom, upcoming.block.getBoundingClientRect().bottom - tapeTop);
         for (const [line, entry] of ordered) {
           if (!backing.some(part => part.parent === line.source) || entry.backing.hidden) continue;
           top = Math.min(top, entry.block.offsetTop + entry.backing.offsetTop);
@@ -85,17 +89,27 @@ export function createSubtitleReel(viewport: HTMLElement, seek: (line: SubtitleL
         }
         if (!Number.isFinite(top)) top = 0;
         const nextTarget = -Math.max(0, top - 8);
-        const nextHeight = Math.max(50, bottom + nextTarget + 8);
-        const sameTarget = Math.abs(nextTarget - target) < .5 && Math.abs(nextHeight - height) < .5;
+        const nextHeight = Math.max(0, bottom + nextTarget + 8);
+        const heightChanged = Math.abs(nextHeight - height) >= .5;
+        const sameTarget = Math.abs(nextTarget - target) < .5 && !heightChanged;
         if (!sameTarget || changed) {
           const token = ++revision;
           const newTop = focus?.lead.getBoundingClientRect().top;
           const from = previousTop !== undefined && newTop !== undefined ? oldY + previousTop - newTop : nextTarget;
+          const animate = !win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const slide = previousTop !== undefined && animate && Math.abs(from - nextTarget) > .5;
           motion?.cancel(); motion = undefined;
           tape.style.transform = `translateY(${nextTarget}px)`;
-          const renderedHeight = viewport.getBoundingClientRect().height;
-          sizeMotion?.cancel(); sizeMotion = undefined;
-          viewport.style.height = `${Math.max(renderedHeight, nextHeight)}px`;
+          // Resize alongside the scroll, even though outgoing rows stay on the tape until it settles.
+          if (heightChanged) {
+            const renderedHeight = viewport.getBoundingClientRect().height;
+            sizeMotion?.cancel(); sizeMotion = undefined;
+            viewport.style.height = `${nextHeight}px`;
+            if (height > 0 && animate && Math.abs(renderedHeight - nextHeight) > .5) {
+              sizeMotion = viewport.animate([{ height: `${renderedHeight}px` }, { height: `${nextHeight}px` }],
+                { duration: slide ? 560 : 320, easing: "cubic-bezier(.22,1,.36,1)" });
+            }
+          }
           target = nextTarget; height = nextHeight;
           const finish = () => {
             if (token !== revision) return;
@@ -105,13 +119,9 @@ export function createSubtitleReel(viewport: HTMLElement, seek: (line: SubtitleL
             for (const [line, entry] of entries) if (!wanted.has(line)) drop(line, entry);
             const corrected = nextTarget + before - (anchor?.offsetTop ?? 0);
             tape.style.transform = `translateY(${corrected}px)`; target = corrected;
-            const fromHeight = viewport.getBoundingClientRect().height;
-            viewport.style.height = `${nextHeight}px`;
-            if (!win.matchMedia("(prefers-reduced-motion: reduce)").matches && Math.abs(fromHeight - nextHeight) > .5)
-              sizeMotion = viewport.animate([{ height: `${fromHeight}px` }, { height: `${nextHeight}px` }], { duration: 320, easing: "cubic-bezier(.22,1,.36,1)" });
             dirty = true;
           };
-          if (previousTop !== undefined && !win.matchMedia("(prefers-reduced-motion: reduce)").matches && Math.abs(from - nextTarget) > .5) {
+          if (slide) {
             motion = tape.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${nextTarget}px)` }],
               { duration: 560, easing: "cubic-bezier(.25,.8,.25,1)" });
             motion.onfinish = finish;
