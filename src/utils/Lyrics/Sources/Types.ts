@@ -1,3 +1,5 @@
+import type { QueryStats } from "../../API/Query.ts";
+
 export type TrackLyricsInfo = {
   uri: string;
   id: string;
@@ -29,6 +31,12 @@ export type TimedWordLine = {
 export type ExternalLyricsResult = {
   lyrics: any;
   status: number;
+  stats?: {
+    startedAt: number;
+    query: QueryStats;
+    bytes: number;
+    check: { ms: number; heldMs: number };
+  };
 };
 
 export type SpicyLyricsCreditSource = {

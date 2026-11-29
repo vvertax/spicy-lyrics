@@ -36,6 +36,7 @@ export const KawarpOptionsStatic: KawarpOptions = {
 }
 
 const PAUSED_SPEED = 0.1;
+let backgroundCalm = false;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 export const KawarpMap = new Map<HTMLElement | string, Kawarp>();
@@ -425,11 +426,47 @@ async function rasterizeLocalCover(coverUrl: string, targetDocument: Document): 
   }
 }
 
+/** The DJ's voiceover art lives here, served without CORS, so it can't be fetched or sampled. */
+const DJ_COVER_HOST = "https://lexicon-assets.spotifycdn.com/";
+
 /**
- * Resolve a cover into something Kawarp can load. Remote covers pass through as a
- * URL; local-file covers are rasterized to a Blob (see {@link rasterizeLocalCover}).
+ * Paint the DJ art's colors for Kawarp to warp, in place of the art itself. The DJ
+ * context lists them as `#AARRGGBB`; the fallbacks are what it sent on 2026-11-27.
  */
+async function rasterizeDJCover(doc: Document): Promise<Blob | null> {
+  const meta = Spicetify?.Player?.data?.context?.metadata ?? {};
+  const color = (key: string, fallback: string) => {
+    const value = meta[`narration.${key}.color`];
+    return /^#[0-9a-f]{8}$/i.test(value ?? "") ? `#${value.slice(3)}` : fallback;
+  };
+  const size = 300;
+  const canvas = doc.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = color("background", "#0A59B8");
+  ctx.fillRect(0, 0, size, size);
+  const blobs: [string, string, number, number][] = [
+    ["jellyfish.top", "#19E68C", 0.3, 0.3],
+    ["jellyfish.mid", "#1ED7BC", 0.7, 0.45],
+    ["jellyfish.bottom", "#1E95D7", 0.4, 0.75],
+  ];
+  for (const [key, fallback, x, y] of blobs) {
+    const gradient = ctx.createRadialGradient(x * size, y * size, 0, x * size, y * size, size * 0.4);
+    gradient.addColorStop(0, color(key, fallback));
+    gradient.addColorStop(1, "transparent");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+  }
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
 async function resolveKawarpSource(track: TrackSnapshot): Promise<KawarpSource | null> {
+  if (track.coverUri.startsWith(DJ_COVER_HOST)) {
+    const blob = await rasterizeDJCover(track.targetDocument);
+    return blob ? { kind: "blob", value: blob } : null;
+  }
+
   if (!track.isLocalCover) {
     return { kind: "url", value: toImageUrl(track.coverUri) };
   }
@@ -552,7 +589,7 @@ export default async function ApplyDynamicBackground(host: HTMLElement, key: str
   // Nothing to paint, and a fetch of "" would load the app page itself.
   if (!track.coverUri) return;
   if (style === "color") return applyColorBackground(host, track);
-  if (style === "legacy" || (SpotifyPlayer.IsDJ() && key === PAGE_BACKGROUND_KEY)) return applyLegacyBackground(host, track);
+  if (style === "legacy") return applyLegacyBackground(host, track);
   if (style === "artist" || style === "cover") return applyImageBackground(host, track, style);
   return applyKawarpBackground(host, key, track);
 }
@@ -895,7 +932,7 @@ function applyAnimationSpeed(kawarp: Kawarp) {
 
 function setAnimationSpeed(speed: number) {
   // Reduced motion keeps the full-page background at its slow paused drift.
-  currentSpeed = reducedMotion.matches ? Math.min(speed, PAUSED_SPEED) : speed;
+  currentSpeed = reducedMotion.matches || backgroundCalm ? Math.min(speed, PAUSED_SPEED) : speed;
   // A suspended instance isn't drawn; SetKawarpSuspended brings it up to speed when it resumes.
   KawarpMap.forEach((kawarp, key) => {
     if (!suspendedKawarpKeys.has(key)) applyAnimationSpeed(kawarp);
@@ -953,6 +990,10 @@ Global.Event.listen("playback:playpause", (e: { data?: { isPaused?: boolean } })
 });
 
 reducedMotion.addEventListener("change", () => setAnimationSpeed(SpotifyPlayer.IsPlaying ? 1 : PAUSED_SPEED));
+Global.Event.listen("background:calm", (calm: boolean) => {
+  backgroundCalm = calm;
+  setAnimationSpeed(SpotifyPlayer.IsPlaying ? 1 : PAUSED_SPEED);
+});
 
 Global.Event.listen("playback:progress", async () => {
   // Speed only matters to live backgrounds; a new one picks it up on the next tick.

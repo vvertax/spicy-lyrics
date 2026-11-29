@@ -80,6 +80,7 @@ type FetchLyricsFromProvidersOptions = {
   signal?: AbortSignal;
   onFirstLyrics?: (lyrics: any) => void;
   trackInfo?: TrackLyricsInfo;
+  interactive?: boolean;
 };
 
 function withProviderTimeout<T>(
@@ -114,7 +115,7 @@ export async function fetchLyricsFromProviders(
   const appleIsInOrder = order.includes("apple");
   let spicyRawPromise: Promise<ExternalLyricsResult | null> | null = null;
   const getSpicyRaw = () => {
-    spicyRawPromise ??= fetchSpicyLyricsRaw(trackInfo.id, options.signal);
+    spicyRawPromise ??= fetchSpicyLyricsRaw(trackInfo.id, options.signal, options.interactive ? uri : undefined);
     return spicyRawPromise;
   };
 

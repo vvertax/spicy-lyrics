@@ -1207,3 +1207,7 @@ body.SpicyLyrics_RemoveSpotifyLyricsButton [data-testid="now-playing-bar"] [data
 body.SpicyLyrics_RemoveSpotifyLyricsButton .main-nowPlayingBar-extraControls > [data-testid="lyrics-button"]:not(:has(#SpicyLyricsPageSvg)) {
   display: none !important;
 }
+
+#context-menu .SpicyLyricsMenuHover > [data-focused]:not(#SpicyLyricsSettingsMenuItem) {
+  background-color: transparent;
+}

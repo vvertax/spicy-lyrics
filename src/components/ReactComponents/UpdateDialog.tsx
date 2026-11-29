@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from "react";
+import { useStore } from "@nanostores/react";
+import { $uiLanguage } from "../../utils/stores.ts";
 import { coerce, gt, lt, lte } from "semver";
 import { NoticeLink, showNotice } from "./NoticeDialog.tsx";
 
 const PATCH_NOTES_URL = "https://raw.githubusercontent.com/vvertax/spicy-lyrics/main/CHANGELOG.md";
 const PATCH_NOTES_PAGE_URL = "https://github.com/vvertax/spicy-lyrics/blob/main/CHANGELOG.md";
+const RUSSIAN_PATCH_NOTES_URL = "https://raw.githubusercontent.com/vvertax/spicy-lyrics/main/CHANGELOG-Rus.md";
+const RUSSIAN_PATCH_NOTES_PAGE_URL = "https://github.com/vvertax/spicy-lyrics/blob/main/CHANGELOG-Rus.md";
 const FETCH_TIMEOUT_MS = 10_000;
 const DISCORD_URL = "https://discord.com/invite/uqgXU5wh8j";
 
@@ -61,6 +65,7 @@ function isDowngrade(fromVersion: string, installedVersion: string): boolean {
 }
 
 function PatchNotes({ fromVersion, toVersion, style }: { fromVersion: string; toVersion: string; style?: React.CSSProperties }) {
+  const language = useStore($uiLanguage);
   const [notes, setNotes] = useState<PatchNote[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [retry, setRetry] = useState(0);
@@ -70,7 +75,10 @@ function PatchNotes({ fromVersion, toVersion, style }: { fromVersion: string; to
     let closed = false;
     const timeout = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     setState("loading");
-    fetch(PATCH_NOTES_URL, { signal: controller.signal, cache: "no-store" })
+    const options = { signal: controller.signal, cache: "no-store" } as const;
+    const url = language === "ru" ? RUSSIAN_PATCH_NOTES_URL : PATCH_NOTES_URL;
+    fetch(url, options)
+      .then((response) => language === "ru" && response.status === 404 ? fetch(PATCH_NOTES_URL, options) : response)
       .then((response) => { if (!response.ok) throw new Error(`Patch notes request failed: ${response.status}`); return response.text(); })
       .then((markdown) => {
         if (closed) return;
@@ -80,7 +88,7 @@ function PatchNotes({ fromVersion, toVersion, style }: { fromVersion: string; to
       .catch(() => { if (!closed) setState("error"); })
       .finally(() => window.clearTimeout(timeout));
     return () => { closed = true; window.clearTimeout(timeout); controller.abort(); };
-  }, [fromVersion, retry, toVersion]);
+  }, [fromVersion, language, retry, toVersion]);
 
   return <section className="sl-notice-patch-notes" aria-label="Patch notes" aria-live="polite" style={style}>
     <h3>What changed</h3>
@@ -91,7 +99,7 @@ function PatchNotes({ fromVersion, toVersion, style }: { fromVersion: string; to
   </section>;
 }
 
-export const releaseNotesUrl = (_version: string) => PATCH_NOTES_PAGE_URL;
+export const releaseNotesUrl = () => $uiLanguage.get() === "ru" ? RUSSIAN_PATCH_NOTES_PAGE_URL : PATCH_NOTES_PAGE_URL;
 
 type InstalledRelease = { version: string; hotfix: number; host?: string };
 
@@ -129,7 +137,7 @@ export function showUpdatedDialog(fromVersion: string, toVersion: string) {
     title: downgraded ? `Changed to ${toVersion}` : `Updated to ${toVersion}`,
     content,
     wide: true,
-    primary: { label: "See all patch notes", onClick: () => window.open(PATCH_NOTES_PAGE_URL, "_blank", "noopener,noreferrer") },
+    primary: { label: "See all patch notes", onClick: () => window.open(releaseNotesUrl(), "_blank", "noopener,noreferrer") },
     secondaryLabel: "Close",
   });
 }

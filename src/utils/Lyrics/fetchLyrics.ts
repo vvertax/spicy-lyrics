@@ -1,4 +1,5 @@
 import { nextLyricsCache } from "./PrefetchedLyrics.ts";
+import type { QueryStats } from "../API/Query.ts";
 import { hasVisibleLyricsWindow, observeLyricsVisibility } from "../WindowActivity.ts";
 import { checkRequest } from "./RequestAbort.ts";
 import { beginSceneTrackChange } from "../../components/Utils/ScenePresentation.ts";
@@ -129,7 +130,22 @@ function attachLyricsSourceCacheMetadata(lyrics: any): any {
   };
 }
 /** Which stage last served lyrics, for the bug report: a cached copy is the usual suspect. */
-let lastAnswer: { uri: string; from: "already loaded" | "Local DB" | "cache" | "API" } | null = null;
+export type LyricsAnswer = {
+  uri: string;
+  from: "already loaded" | "Local DB" | "cache" | "API";
+  startedAt?: number;
+  readyAt?: number;
+  query?: QueryStats;
+  bytes?: number;
+  source?: string;
+  prefetched?: boolean;
+  check?: { ms: number; heldMs: number };
+};
+let lastAnswer: LyricsAnswer | null = null;
+
+export function GetLyricsAnswer(uri: string | undefined): LyricsAnswer | null {
+  return uri && lastAnswer?.uri === uri ? lastAnswer : null;
+}
 
 /** Where `uri`'s lyrics came from, or `null` if it hasn't been served lyrics. */
 export function GetLyricsAnsweredFrom(uri: string | undefined): string | null {
@@ -196,9 +212,10 @@ async function presentStoredLyrics(
   lyricsData: Record<string, any>, signal?: AbortSignal
 ): Promise<[object, number]> {
   const preparedLyrics = await prepareLyricsForPresentation(lyricsData, signal);
-  if (isCurrentTrack(uri)) $currentLyricsData.set(JSON.stringify(preparedLyrics));
-  lastAnswer = { uri, from: "already loaded" };
-          await presentLyrics(uri, preparedLyrics);
+  if (isCurrentTrack(uri)) {
+    $currentLyricsData.set(JSON.stringify(preparedLyrics));
+    await presentLyrics(uri, preparedLyrics);
+  }
   return [preparedLyrics, 200];
 }
 
@@ -311,7 +328,7 @@ async function fetchLyricsInternal(
         // Return the stored lyrics if the ID matches the track ID
         if ((lyricsData?.id === trackId || lyricsData?.uri === uri) && isLyricsCacheCompatible(lyricsData)) {
           const preparedLyrics = await prepareLyricsForPresentation(lyricsData, options.signal);
-          lastAnswer = { uri, from: "already loaded" };
+          if (!GetLyricsAnswer(uri)) lastAnswer = { uri, from: "already loaded" };
           await presentLyrics(uri, preparedLyrics);
           return [preparedLyrics, 200];
         }
@@ -329,10 +346,11 @@ async function fetchLyricsInternal(
     return presentStoredLyrics(uri, { ...sessionLyric, id: trackId, fromCache: true, fromLocal: true }, options.signal);
   }
 
+  const localReadStartedAt = performance.now();
   const localLyric = await LocalLyricsManager.get(uri, SpotifyPlayer.GetDuration());
   checkRequest(options.signal);
   if (localLyric) {
-    lastAnswer = { uri, from: "Local DB" };
+    lastAnswer = { uri, from: "Local DB", startedAt: localReadStartedAt, readyAt: performance.now() };
     return presentStoredLyrics(uri, { ...localLyric, id: trackId, fromLocal: true }, options.signal);
   }
 
@@ -348,6 +366,7 @@ async function fetchLyricsInternal(
 
   if (LyricsStore) {
     try {
+      const cacheReadStartedAt = performance.now();
       const lyricsFromCache = await LyricsStore.GetItem(trackId);
       checkRequest(options.signal);
       if (lyricsFromCache) {
@@ -358,7 +377,7 @@ async function fetchLyricsInternal(
           return ["lyrics-not-found", 404];
         }
         if (isLyricsCacheCompatible(lyricsFromCache)) {
-          lastAnswer = { uri, from: "cache" };
+          lastAnswer = { uri, from: "cache", startedAt: cacheReadStartedAt, readyAt: performance.now() };
           return await presentStoredLyrics(uri, { ...lyricsFromCache, fromCache: true }, options.signal);
         }
         void LyricsStore.RemoveItem(trackId).catch(() => {});
@@ -383,13 +402,14 @@ async function fetchLyricsInternal(
 
   try {
     if (!isCurrentTrack(uri) || !(await backOffIfSwitchingFast()) || !isCurrentTrack(uri)) return null;
+    const startedAt = performance.now();
     const prefetched = await nextLyricsCache.take(uri,getLyricsSourceCacheSignature());
     checkRequest(options.signal);
     if(!isCurrentTrack(uri))return null;
     const providerResult = prefetched ?? await fetchLyricsFromProviders(
       uri,
       getActiveLyricsSourceOrder(),
-      { signal: options.signal },
+      { signal: options.signal, interactive: true },
     );
     checkRequest(options.signal);
     if (!isCurrentTrack(uri)) return null;
@@ -419,7 +439,16 @@ async function fetchLyricsInternal(
     }
 
     const lyricsWithId = attachLyricsSourceCacheMetadata({ ...lyrics, id: trackId });
-    if (isCurrentTrack(uri)) $currentLyricsData.set(JSON.stringify(lyricsWithId));
+    if (isCurrentTrack(uri)) {
+      const stats = prefetched ? undefined : providerResult?.stats;
+      lastAnswer = {
+        uri, from: "API", startedAt: stats?.startedAt ?? startedAt, readyAt: performance.now(),
+        source: lyricsWithId.sourceDisplayName, prefetched: Boolean(prefetched),
+        query: stats?.query, check: stats?.check,
+        get bytes() { return stats?.bytes; },
+      };
+      $currentLyricsData.set(JSON.stringify(lyricsWithId));
+    }
 
     // The request already completed, so cache it either way — even if the user
     // has skipped on, the next play of this track gets a cache hit. Lyrics whose
@@ -433,7 +462,6 @@ async function fetchLyricsInternal(
       }
     }
 
-    lastAnswer = { uri, from: "API" };
     await presentLyrics(uri, lyricsWithId);
     return [{ ...lyricsWithId, fromCache: false }, 200];
   } catch (error) {

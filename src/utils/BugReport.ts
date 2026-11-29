@@ -11,6 +11,7 @@ import { getExperiments, isExperimentEnabled } from "./experiments.ts";
 import { GetRecentErrors, RedactForReport } from "./Logger.ts";
 import { ProviderMap } from "./Lyrics/Applyer/Credits/ApplyProvider.ts";
 import { GetLastLyricsFailure, GetLyricsAnsweredFrom } from "./Lyrics/fetchLyrics.ts";
+import { DescribeClientCheck } from "./ClientCheck/index.ts";
 import {
   $animationFpsCap,
   $animationFpsCapEnabled,
@@ -345,6 +346,7 @@ export function BuildBugReport(options: BugReportOptions = {}): string {
     ["Track URI", name ? uri : undefined],
     ["Playing on", name ? describePlayback() : undefined],
     ["Lyrics", describeLyrics(uri)],
+    ["Quick check", DescribeClientCheck()],
     // Says why the settings below are stripped back: they aren't this person's usual setup.
     ["TTML Reviewer", $ttmlReviewer.get() ? "on" : undefined],
     ["Settings", changedSettings()],

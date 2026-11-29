@@ -97,6 +97,8 @@ import { IsPIP, _IsPIP_after, ClosePopupLyrics } from "../Utils/PopupLyrics.ts";
 import { IsExternalCinemaLyrics, CloseExternalCinemaLyrics } from "../Utils/ExternalCinemaLyrics.ts";
 import { NPVCardOwnsPage, DeRenderNPVCard } from "../Utils/NPVLyrics.ts";
 import { CleanUpIsByCommunity } from "../../utils/Lyrics/Applyer/Credits/ApplyIsByCommunity.tsx";
+import { ClientCheckRemount, ClientCheckClose } from "../../utils/ClientCheck/index.ts";
+import { CleanUpLoadStats } from "../../utils/Lyrics/Applyer/Credits/LoadStats.ts";
 import { OpenLyricsDBPanel } from "../../utils/openLyricsDBPanel.tsx";
 import { openSettingsPanel } from "../../utils/settings.ts";
 import Logger from "../../utils/Logger.ts";
@@ -540,6 +542,7 @@ async function OpenPage(
   }
 
   Global.Event.evoke("page:open", { cardMode: IsCardMode });
+  ClientCheckRemount();
 }
 
 /* Global.Event.listen("playback:songchange", () => {
@@ -603,6 +606,7 @@ async function DestroyPage() {
   ClearRomanRows();
   DestroyAllLyricsContainers();
   CleanUpIsByCommunity();
+  CleanUpLoadStats();
 
   const legacyPage = document.querySelector<HTMLElement>(
     ":is(.Root__main-view, :where(#main-view)) .main-view-container .os-host"
@@ -620,6 +624,7 @@ async function DestroyPage() {
   });
   ClearScrollSimplebar();
   IsCardMode = false;
+  ClientCheckClose();
   Global.Event.evoke("page:destroy", null);
   PageView.IsTippyCapable = true;
   PageContainer = null;

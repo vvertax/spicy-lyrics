@@ -88,7 +88,7 @@ function showUpdateModal(currentVersion: any, latestVersion: any, origin?: DOMRe
   if (latest && !fix) {
     content.push(
       <p className="sl-notice-text sl-notice-text--quiet">
-        See what changed in the <NoticeLink href={releaseNotesUrl(latest)}>patch notes</NoticeLink>.
+        See what changed in the <NoticeLink href={releaseNotesUrl()}>patch notes</NoticeLink>.
       </p>
     );
   }

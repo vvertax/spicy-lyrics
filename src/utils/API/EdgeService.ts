@@ -4,6 +4,8 @@ import { ApiCompatibilityVersion } from "../../../project/config.ts";
 const EDGE_SERVICE_URL = "https://api.spicylyrics.org/bp/svc";
 const EDGE_INIT_URL = "https://api.spicylyrics.org/bp/init";
 
+const EDGE_INTAKE_URL = "https://api.spicylyrics.org/bp/processors/intake";
+
 export type EdgeLookupName = "config" | "experimentsState" | "version";
 
 export type EdgeLookupOptions = {
@@ -25,6 +27,16 @@ type EdgeToken = {
 
 let currentToken: EdgeToken | null = null;
 let pendingToken: Promise<EdgeToken | Response> | null = null;
+
+export function EdgeIntake(body: { t: string; s: string }, { timeoutMs }: EdgeLookupOptions): Promise<Response> {
+  return fetch(EDGE_INTAKE_URL, {
+    method: "POST",
+    signal: AbortSignal.timeout(timeoutMs),
+    cache: "no-store",
+    headers: { ...versionHeader(), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
 
 function versionHeader(): Record<string, string> {
   // API protocol version is independent of the fork release shown in settings.

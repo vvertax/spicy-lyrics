@@ -26,6 +26,9 @@ import { ClearLyricsContentArrays, isRomanized, LyricsObject, setRomanizedStatus
 import { HideLoaderContainer, PaintLyricsLoader, ShowQueueLoader } from "../LyricsLoader.ts";
 import { PageContainer } from "../../../components/Pages/PageView.ts";
 import { CleanUpIsByCommunity } from "../Applyer/Credits/ApplyIsByCommunity.tsx";
+import { GetPageLyricsFooter, PinFooterDetailWithoutWriters } from "../Applyer/Credits/CreateLyricsFooter.ts";
+import { ApplyLoadStats, CleanUpLoadStats } from "../Applyer/Credits/LoadStats.ts";
+import { ClientCheckYield } from "../../ClientCheck/index.ts";
 import { SpotifyPlayer } from "../../../components/Global/SpotifyPlayer.ts";
 import { ApplyMemeFormat, NormalizeLyricsCommaSpacing } from "../ProcessLyrics.ts";
 import Defaults from "../../../components/Global/Defaults.ts";
@@ -309,7 +312,9 @@ export default async function ApplyLyrics(lyricsContent: [object | string, numbe
   ClearLyricsContentArrays();
   ClearScrollSimplebar();
   ClearLyricsPageContainer();
+  ClientCheckYield();
   CleanUpIsByCommunity();
+  CleanUpLoadStats();
 
   if (isNotice) {
     $currentLyricsType.set("None");
@@ -392,6 +397,11 @@ export default async function ApplyLyrics(lyricsContent: [object | string, numbe
   if (["Syllable","Line","Static"].includes(lyrics.Type)) {
     ApplyRomanRows(lyrics, LyricsObject.Types[lyrics.Type as "Syllable" | "Line" | "Static"].Lines, romanize);
     setRomanizedStatus(romanize);
+  }
+  const footer = GetPageLyricsFooter(page);
+  if (footer?.isConnected && !page.classList.contains("CardMode") && !footer.classList.contains("SpaceGravityFooter")) {
+    const stats = ApplyLoadStats(uri, footer);
+    if (stats) PinFooterDetailWithoutWriters(stats, footer);
   }
   appliedLyricsIdentity = incomingLyricsIdentity;
   renderedLyrics = lyrics;

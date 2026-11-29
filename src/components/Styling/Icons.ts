@@ -39,6 +39,7 @@ export function KnockoutDisc(icon: string, maskId: string) {
 }
 
 export const Icons = {
+  Link: Line('<path d="M10 13.5a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7L12 6.6M14 10.5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.3-2.3"/>'),
   More: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>`,
   SeekBackward: Line(`<path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/><text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="10" font-family="sans-serif" font-weight="700">5</text>`),
   SeekForward: Line(`<path d="M21 10a9 9 0 1 0-1 7M21 4v6h-6"/><text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="10" font-family="sans-serif" font-weight="700">5</text>`),

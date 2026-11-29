@@ -262,6 +262,16 @@ export const EXPERIMENTS = [
     description: "Show a Spicy Lyrics icon by playlist and album tracks with known synced community lyrics. Uses cached results without extra requests.",
     default: false,
   },
+  {
+    id: "loadStats",
+    category: "lyrics",
+    label: "Load Stats",
+    description:
+      "A small line under the credits says how fast the lyrics loaded and which server answered. Clicking it opens the details: each step of the request, the server, the size and where the lyrics came from. Disable to hide the line.",
+    default: true,
+    pageClass: "Exp_LoadStats",
+    rebuildsLyrics: true,
+  },
 ] as const satisfies readonly Experiment[];
 
 /** A registry entry, narrowed to its literal `id`. */

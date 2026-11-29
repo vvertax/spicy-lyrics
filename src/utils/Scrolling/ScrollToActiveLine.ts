@@ -396,6 +396,13 @@ const GetScrollLine = (Lines: LyricsLine[] | LyricsSyllable[], ProcessedPosition
 const GetTopScrollOffset = (container: HTMLElement) =>
   IsPIP ? Math.min(50, Math.round(container.clientHeight * 0.2)) : 85;
 
+const GetCenterScrollOffset = (container: HTMLElement) => {
+  const page = container.closest("#SpicyLyricsPage")?.classList;
+  if (IsPIP) return Math.min(50, Math.round(container.clientHeight * 0.15));
+  return page?.contains("Fullscreen") && !page.contains("CanvasImmersive") &&
+    (lyricsUseRefreshedLayout() || page.contains("Exp_PlayerBelowCover")) ? 85 : 50;
+};
+
 const ScrollTo = (
   container: HTMLElement,
   element: HTMLElement,
@@ -407,11 +414,11 @@ const ScrollTo = (
     // instantScroll is effectively always true in the virtualizer path
     // (we set scrollTop directly), but passing the flag keeps the intent
     // explicit and allows a future smooth-scroll path if needed.
-    scrollLyricsToIndex(lineIndex, type === "Top" ? "start" : "center", instantScroll, type ==="Top" ? -GetTopScrollOffset(container) : 30);
+    scrollLyricsToIndex(lineIndex, type === "Top" ? "start" : "center", instantScroll, type === "Top" ? -GetTopScrollOffset(container) : GetCenterScrollOffset(container));
     return;
   }
   if (type === "Center") {
-    ScrollIntoCenterViewCSS(container, element, -30, instantScroll);
+    ScrollIntoCenterViewCSS(container, element, -GetCenterScrollOffset(container), instantScroll);
   } else if (type === "Top") {
     ScrollIntoTopViewCSS(container, element, GetTopScrollOffset(container), instantScroll);
   }
@@ -591,7 +598,18 @@ const SetBloomFocus = (el: HTMLElement | null) => {
 };
 
 
+// Held while something hanging off the lyrics is being read (the Load Stats card), so the
+// list doesn't scroll it away. Releasing it glides back to the line being sung.
+let autoScrollHeld = false;
+
+export function HoldAutoScroll(held: boolean) {
+  if (autoScrollHeld === held) return;
+  autoScrollHeld = held;
+  if (!held) QueueSmoothForceScroll();
+}
+
 export function ScrollToActiveLine(ScrollSimplebar: any) {
+  if (autoScrollHeld) return;
   if ($currentLyricsType.get() === "Static" && $lyricsContainerExists.get() && !$lyricsRendererPaused.get()) { ScrollStaticLyrics(ScrollSimplebar); return; }
 
   manualResumeEligible = false;

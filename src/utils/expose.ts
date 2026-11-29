@@ -12,6 +12,8 @@ import GetProgress from "./Gets/GetProgress";
 import ApplyLyrics from "./Lyrics/Global/Applyer.ts";
 import { SpotifyPlayer } from "../components/Global/SpotifyPlayer.ts";
 import { getBackgroundMotionState } from "../components/DynamicBG/dynamicBackground.ts";
+import { $developerMode } from "./stores.ts";
+import { CloseClientCheckPreview, ShowClientCheckPreview } from "./ClientCheck/index.ts";
 import { ForceNextUp } from "../components/Utils/NextUp.ts";
 
 export function exposeToWindow() {
@@ -43,6 +45,19 @@ export function exposeToWindow() {
             autoUpdate: {
                 triggerFakeUpdate: triggerSpicyLyricsFakeUpdate,
                 showUpdatedDialog: (fromVersion: string, toVersion: string) => showUpdatedDialog(fromVersion, toVersion),
+            },
+            quickCheck: (show = true) => {
+                if (!$developerMode.get()) {
+                    console.warn("[Spicy Lyrics] Enable Developer Mode to preview Quick Check.");
+                    return false;
+                }
+                if (!show) {
+                    CloseClientCheckPreview();
+                    return true;
+                }
+                if (ShowClientCheckPreview()) return true;
+                console.warn("[Spicy Lyrics] Open the lyrics page and wait for any active Quick Check to finish.");
+                return false;
             },
             getProgress: () => GetProgress(),
             backgroundMotion: () => getBackgroundMotionState(),

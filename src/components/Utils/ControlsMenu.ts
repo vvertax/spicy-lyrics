@@ -18,6 +18,7 @@ import { ParseTTML } from "../../utils/Lyrics/manager/parseTTML.ts";
 import { ProcessLyrics } from "../../utils/Lyrics/ProcessLyrics.ts";
 import ApplyLyrics from "../../utils/Lyrics/Global/Applyer.ts";
 import { toast } from "sonner";
+import { CopyText } from "../../utils/BugReport.ts";
 import { bindLocalCanvas } from "../DynamicBG/LocalCanvas.ts";
 import { bindSceneLayouts } from "./SceneLayouts.ts";
 import { $experiment } from "../../utils/experiments.ts";
@@ -80,6 +81,20 @@ export function BuildControlsMenu(controls: HTMLElement, page: HTMLElement) {
   addRow(subtitles, 'Subtitles'); subtitles.role = 'menuitemcheckbox';
   const stopSubtitleVisible = $subtitlesEnabled.subscribe(value => subtitles.setAttribute('aria-checked', String(value)));
   subtitles.onclick = () => $subtitlesEnabled.set(!$subtitlesEnabled.get());
+  const copyLink = doc.createElement('button');
+  copyLink.type = 'button';
+  copyLink.innerHTML = Icons.Link;
+  addRow(copyLink, 'Copy link');
+  copyLink.onclick = async () => {
+    const trackId = SpotifyPlayer.GetUri()?.match(/^spotify:track:([A-Za-z0-9]+)$/)?.[1];
+    if (!trackId) {
+      toast.error('No shareable Spotify track is playing.');
+      return;
+    }
+    const copied = await CopyText(`https://open.spotify.com/track/${trackId}`, copyLink);
+    if (copied) toast.success('Track link copied.');
+    else toast.error('Could not copy the track link.');
+  };
   CreativeMenuRows(menu, page, addRow);
   AddReviewMenuRows(menu, addRow);
   let sceneLayouts: ReturnType<typeof bindSceneLayouts> | undefined;

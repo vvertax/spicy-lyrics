@@ -236,8 +236,9 @@ export const SpotifyPlayer = {
       getCoverUrl(size, item.album?.images) ??
       getCoverUrl(size, show?.images);
     if (cover) {
-      if (item.uri) cachedCovers.set(size, cover);
-      return cover;
+      const resolved = cover.replace("/Your-DJ-Cover-Art-300.png", "/Your-DJ-Cover-Art-1280.png");
+      if (item.uri) cachedCovers.set(size, resolved);
+      return resolved;
     }
     return (item.uri
       ? getCoverUrl(size, [...cachedCovers].map(([label, url]) => ({ label, url })))

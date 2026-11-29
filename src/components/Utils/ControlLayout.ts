@@ -5,6 +5,7 @@ export const QUICK_CONTROLS = [
   ["load-ttml", "Load TTML File"], ["LyricsManager", "Lyrics Manager"],
   ["CacheAction", "Clear Cached Lyrics"], ["karaoke", "Karaoke"], ["recording", "Recording Mode"],
   ["subtitles", "Subtitles"], ["quote", "Create Quote Card"],
+  ["copy-track-link", "Copy link"],
   ["review", "Review Lyrics"], ["compare", "Compare TTML A/B"],
   ["SettingsToggle", "Settings"], ["Close", "Close Page"],
 ] as const;

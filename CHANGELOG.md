@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0
+
+- Changes from [Spicy Lyrics 6.6.0.](https://github.com/Spikerko/spicy-lyrics/releases/tag/6.6.0) have been implemented.
+- A “Copy Link” quick button has been added for the current Spotify track.
+- Add a Developer Mode command to preview Quick Check locally.
+- Load Russian or English update notes according to the interface language.
+
 ## 1.13.1
 
 - Add light and dark modes to vvertax You for every palette. Dark is the default. Replace the White palette with Gray in light mode.

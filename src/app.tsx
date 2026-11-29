@@ -24,6 +24,9 @@ import "./css/Lyrics/main.css";
 import "./css/Lyrics/Mixed.css";
 import "./css/Lyrics/RefinedCredits.css";
 import "./css/Lyrics/ScrollToActive.css";
+import "./css/Lyrics/LoadStats.css";
+import "./css/Loaders/ClientCheck.css";
+import { ClientCheckYield, CloseClientCheckPreview } from "./utils/ClientCheck/index.ts";
 import "./css/Loaders/LoaderContainer.css";
 import "./css/Loaders/LyricsSkeleton.css";
 import "./css/font-pack/font-pack.css";
@@ -256,6 +259,11 @@ async function main() {
     exposeToWindow();
     appLogger.debug("Window helpers exposed");
   }
+
+  $developerMode.listen((enabled) => {
+    if (enabled && !(window as Window & { SpicyLyrics?: unknown }).SpicyLyrics) exposeToWindow();
+    if (!enabled) CloseClientCheckPreview();
+  });
 
   await Platform.OnSpotifyReady;
   registerSettingsMenu(Icons.LyricsPage);
@@ -767,7 +775,7 @@ async function main() {
   // not just at startup, so switching to an episode hides it again.
   const syncLyricsButtonRegistration = () => {
     if (!button) return;
-    const isTrack = SpotifyPlayer.GetContentType() === "track";
+    const isTrack = SpotifyPlayer.GetContentType() === "track" || SpotifyPlayer.IsDJ();
     if (isTrack && !button.Registered) {
       button.Button.register();
       button.Registered = true;
@@ -838,7 +846,10 @@ async function main() {
     // Neither has a stable hook of its own: the title row is the first block in the
     // info column holding both links, and the queue follows the sections list
     // after it (it's left out when the queue is empty).
+    const sidebarCoveredByPage = () => Fullscreen.IsOpen && !IsPIP;
+
     const syncNPVFlags = () => {
+      if (sidebarCoveredByPage()) return;
       const root = nowPlayingBarObservedRoot?.querySelector("[data-npv-root]");
       if (!root) return;
       const viewport = root.querySelector(":scope > [data-overlayscrollbars] [data-overlayscrollbars-viewport]");
@@ -1042,7 +1053,7 @@ async function main() {
       const npvIsInert = Boolean(nowPlayingBar?.closest('[inert], [hidden], [aria-hidden="true"]'));
 
       try {
-        if (!nowPlayingBar || cinemaViewExists || npvIsInert) {
+        if (!nowPlayingBar || cinemaViewExists || npvIsInert || sidebarCoveredByPage()) {
           lastImgUrl = null;
           CleanupNowBarDynamicBgLets();
           return;
@@ -1091,7 +1102,10 @@ async function main() {
     });
 
     Global.Event.listen("fullscreen:open", () => {
-      CleanupNowBarDynamicBgLets()
+      if (sidebarCoveredByPage()) {
+        lastImgUrl = null;
+        CleanupNowBarDynamicBgLets();
+      }
     });
 
     Global.Event.listen("fullscreen:exit", () => {
@@ -1103,6 +1117,7 @@ async function main() {
     let lastBackgroundCover = "";
     async function onSongChange(event: any) {
       songChangeSeen = true;
+      ClientCheckYield();
       const expectedUri = event?.data?.item?.uri ?? SpotifyPlayer.GetUri();
       await waitForVisibleLyrics();
       if (expectedUri !== SpotifyPlayer.GetUri()) return;

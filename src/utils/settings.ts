@@ -158,55 +158,95 @@ export function registerSettingsMenu(icon: string) {
   const name = "Spicy Lyrics Settings";
   const itemId = "SpicyLyricsSettingsMenuItem";
   const profileSelector = '[data-testid="user-widget-link"]';
-  const menuSelector = '#context-menu ul[role="menu"]';
+  const menuSelector = '#context-menu [role="menu"]';
+  const rowSelector = ':scope > li[role="presentation"], :scope > [role^="menuitem"]';
+  const itemOf = (row: Element) => row.matches('[role^="menuitem"]') ? row : row.querySelector('[role="menuitem"]');
 
   const syncMenu = () => {
     const profile = document.querySelector<HTMLButtonElement>(profileSelector);
     const owned = document.getElementById(itemId);
-    const menu = document.querySelector<HTMLUListElement>(menuSelector);
+    const menu = document.querySelector<HTMLElement>(menuSelector);
     if (profile?.getAttribute("aria-expanded") !== "true" || !menu) {
       owned?.remove();
       return;
     }
 
-    const rows = [...menu.querySelectorAll<HTMLLIElement>(':scope > li[role="presentation"]')];
+    const rows = [...menu.querySelectorAll<HTMLElement>(rowSelector)].filter(row => row !== owned);
     if (owned?.parentElement === menu) return;
     owned?.remove();
 
-    const template = rows.find(row => row.querySelector('[role="menuitem"]'));
-    const nativeButton = template?.querySelector<HTMLElement>('[role="menuitem"]');
+    const template = rows.find(row => {
+      const item = itemOf(row);
+      return item?.getAttribute("role") === "menuitem" && !item.hasAttribute("aria-haspopup");
+    });
+    const nativeButton = template && itemOf(template);
     if (!template || !nativeButton) return;
 
-    const row = document.createElement("li");
-    row.id = itemId;
-    row.className = template.className;
-    row.setAttribute("role", "presentation");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = nativeButton.className;
-    button.setAttribute("role", "menuitem");
-    button.tabIndex = -1;
-    const label = document.createElement("span");
-    label.className = "encore-text-body-small ellipsis-one-line";
-    label.dir = "auto";
-    label.style.flex = "1";
-    label.textContent = name;
-    const graphic = new DOMParser().parseFromString(icon, "image/svg+xml").documentElement;
+    const graphic = document.importNode(new DOMParser().parseFromString(icon, "image/svg+xml").documentElement, true);
     graphic.removeAttribute("id");
     graphic.removeAttribute("class");
     graphic.setAttribute("width", "16");
     graphic.setAttribute("height", "16");
     graphic.setAttribute("fill", "currentColor");
     graphic.setAttribute("aria-hidden", "true");
-    button.append(document.importNode(graphic, true), label);
+    let row: HTMLElement;
+    let button: HTMLElement;
+    if (template === nativeButton) {
+      // Encore row: copy the slot wrappers and label classes so it lines up with the native rows.
+      row = button = document.createElement("div");
+      for (const attr of ["class", "data-encore-id", "data-row-size", "role"]) {
+        const value = template.getAttribute(attr);
+        if (value !== null) row.setAttribute(attr, value);
+      }
+      const iconRow = rows.find(candidate => candidate.firstElementChild?.querySelector("svg"));
+      const iconSlot = document.createElement("div");
+      iconSlot.className = (iconRow ?? template).firstElementChild?.className ?? "";
+      iconSlot.append(graphic);
+      const textSlot = document.createElement("div");
+      textSlot.className = template.children[1]?.className ?? "";
+      const label = document.createElement("span");
+      const nativeLabel = template.querySelector("span");
+      label.className = nativeLabel?.className ?? "encore-text-body-small ellipsis-one-line";
+      label.dataset.encoreId = "text";
+      label.dir = "auto";
+      label.textContent = name;
+      textSlot.append(label);
+      row.append(iconSlot, textSlot);
+    } else {
+      row = document.createElement("li");
+      row.className = template.className;
+      row.setAttribute("role", "presentation");
+      button = document.createElement("button");
+      (button as HTMLButtonElement).type = "button";
+      button.className = nativeButton.className;
+      button.setAttribute("role", "menuitem");
+      const label = document.createElement("span");
+      label.className = "encore-text-body-small ellipsis-one-line";
+      label.dir = "auto";
+      label.style.flex = "1";
+      label.textContent = name;
+      button.append(graphic, label);
+      row.append(button);
+    }
+    row.id = itemId;
+    button.tabIndex = -1;
+    // React Aria keeps the last native row [data-focused] (lit) while ours is hovered; dim it meanwhile.
+    button.addEventListener("pointerenter", () => menu.classList.add("SpicyLyricsMenuHover"));
+    button.addEventListener("pointerleave", () => menu.classList.remove("SpicyLyricsMenuHover"));
+    button.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        button.click();
+      }
+    });
     button.addEventListener("click", event => {
       event.preventDefault();
       event.stopPropagation();
+      menu.classList.remove("SpicyLyricsMenuHover");
       openSettingsPanel();
       if (profile.getAttribute("aria-expanded") === "true") profile.click();
     });
-    row.append(button);
-    const firstNativeRow = rows.find(candidate => candidate.querySelector('a[role="menuitem"][href]'));
+    const firstNativeRow = rows.find(candidate => itemOf(candidate)?.matches('a[href]'));
     if (firstNativeRow) firstNativeRow.before(row);
     else menu.prepend(row);
   };

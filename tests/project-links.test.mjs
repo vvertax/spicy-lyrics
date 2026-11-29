@@ -16,3 +16,10 @@ test("update notes use our own changelog and version series",()=>{
  assert.match(source,/https:\/\/raw\.githubusercontent\.com\/vvertax\/spicy-lyrics\/main\/CHANGELOG\.md/);
  assert.doesNotMatch(source,/hasPixelEditionVersion/);
 });
+
+test("English and Russian changelogs cover the same releases and entries", () => {
+ const sections = markdown => Array.from(markdown.matchAll(/^## (\S+)\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm),
+  ([, version, notes]) => [version, [...notes.matchAll(/^- /gm)].length]);
+ assert.deepEqual(sections(read("CHANGELOG-Rus.md")), sections(read("CHANGELOG.md")));
+ assert.match(read("src/components/ReactComponents/UpdateDialog.tsx"), /https:\/\/raw\.githubusercontent\.com\/vvertax\/spicy-lyrics\/main\/CHANGELOG-Rus\.md/);
+});

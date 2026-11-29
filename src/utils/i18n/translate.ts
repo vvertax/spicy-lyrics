@@ -5,6 +5,9 @@ export function translateUi(text: string, language: Language): string {
   if(language!=="ru")return text;
   if(dictionary[text])return dictionary[text];
   const core=text.trim().replace(/\s+/g," ");
+  const loadStats=core.match(/^Loaded in (<?\d+)ms(?: · (.*))?$/);
+  if(loadStats)return `Загружено за ${loadStats[1]} мс${loadStats[2]? ` · ${translateUi(loadStats[2],language)}` : ""}`;
+  if(core.startsWith("Served from "))return `Сервер: ${core.slice(12)}`;
   if(dictionary[core])return text.replace(text.trim(),dictionary[core]);
   if(core.startsWith("Code: "))return `Код: ${core.slice(6)}`;
   const available=core.match(/^Version (.+) is out$/);
