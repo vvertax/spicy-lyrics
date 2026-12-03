@@ -9,6 +9,10 @@ export function subtitleLines(data: any): SubtitleLine[] {
   })).filter((line: SubtitleLine) => line.text && Number.isFinite(line.start) && Number.isFinite(line.end) && line.end > line.start)
     .sort((a: SubtitleLine, b: SubtitleLine) => a.start - b.start);
 }
+export function timedLineAt(lines: SubtitleLine[], position: number): SubtitleLine | undefined {
+  return lines.findLast(line => line.start <= position && position < line.end);
+}
+
 export function subtitleAt(lines: SubtitleLine[], position: number) {
   let current: SubtitleLine | undefined, next: SubtitleLine | undefined;
   for (const line of lines) {

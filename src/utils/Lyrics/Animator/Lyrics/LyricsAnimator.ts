@@ -39,11 +39,17 @@ export const Clamp = (value: number, min: number, max: number): number => {
   return Math.max(min, Math.min(value, max));
 };
 
+const usesCalmerSpring = () => $animatorPreset.get() === "Default" && !$simpleLyricsMode.get();
 const LetterGlowMultiplier_Opacity = 185;
+// Spring renderer letters: 185 clamped to full alpha for most of each letter, which read as too strong.
+const SpringLetterGlowMultiplier_Opacity = 80;
+const letterGlowOpacity = (glow: number) =>
+  glow * (usesCalmerSpring() ? SpringLetterGlowMultiplier_Opacity : LetterGlowMultiplier_Opacity);
+const letterGlowBlur = (glow: number) => 4 + (usesCalmerSpring() ? 8 : 12) * glow;
 
 const ScaleRange = [
   { Time: 0, Value: 0.95 },
-  { Time: 0.7, Value: 1.0505 /* 1.025 */ },
+  { Time: 0.7, Value: 1.04 /* 1.025 */ },
   { Time: 1, Value: 1 },
 ];
 
@@ -106,6 +112,10 @@ let LetterYOffsetSpline = GetSpline(
 let GlowSpline = GetSpline(GlowRange);
 
 let YOffsetDamping = 0.4;
+// Spring renderer only: less overshoot so sung words settle instead of bouncing.
+// Spring renderer letters: each letter replays the whole rise, so they need near-critical damping to not wobble.
+const SpringLetterYOffsetDamping = 0.75;
+const SpringLetterScaleDamping = 0.8;
 // const YOffsetFrequency = 1.25;
 // const ScaleDamping = 0.6;
 // const ScaleFrequency = 0.7;
@@ -254,8 +264,16 @@ export function sampleInterludeDot(progress: number) {
 
 const createLetterSprings = () => {
   return {
-    Scale: new Spring(LetterScaleSpline.at(0), ScaleFrequency, ScaleDamping),
-    YOffset: new Spring(LetterYOffsetSpline.at(0), YOffsetFrequency, YOffsetDamping),
+    Scale: new Spring(
+      LetterScaleSpline.at(0),
+      ScaleFrequency,
+      usesCalmerSpring() ? SpringLetterScaleDamping : ScaleDamping
+    ),
+    YOffset: new Spring(
+      LetterYOffsetSpline.at(0),
+      YOffsetFrequency,
+      usesCalmerSpring() ? SpringLetterYOffsetDamping : YOffsetDamping
+    ),
     Glow: new Spring(GlowSpline.at(0), GlowFrequency, GlowDamping),
   };
 };
@@ -1023,9 +1041,10 @@ $animatorValues.listen(() => {
     _styleCache.delete(element);
     _styleQueue.delete(element);
   };
-  const retune = (store: { Scale?: Spring; YOffset?: Spring; Glow?: Spring } | undefined) => {
-    store?.Scale?.SetTuning?.(ScaleFrequency, ScaleDamping);
-    store?.YOffset?.SetTuning?.(YOffsetFrequency, YOffsetDamping);
+  const retune = (store: { Scale?: Spring; YOffset?: Spring; Glow?: Spring } | undefined, letter = false) => {
+    const calmerLetter = letter && usesCalmerSpring();
+    store?.Scale?.SetTuning?.(ScaleFrequency, calmerLetter ? SpringLetterScaleDamping : ScaleDamping);
+    store?.YOffset?.SetTuning?.(YOffsetFrequency, calmerLetter ? SpringLetterYOffsetDamping : YOffsetDamping);
     store?.Glow?.SetTuning?.(GlowFrequency, GlowDamping);
   };
   for (const line of [...LyricsObject.Types.Syllable.Lines, ...LyricsObject.Types.Line.Lines]) {
@@ -1042,7 +1061,7 @@ $animatorValues.listen(() => {
       }
       for (const letter of word.Letters ?? []) {
         invalidate(letter.HTMLElement);
-        retune(letter.AnimatorStore);
+        retune(letter.AnimatorStore, true);
         if (position === null ? unsung : position < letter.StartTime) {
           const idle = getIdleEmphasisLyricsScale();
           letter.AnimatorStore?.Scale?.SetGoal(idle, true);
@@ -1768,8 +1787,21 @@ export function Animate(position: number, target?: { type: "Syllable" | "Line"; 
                   letter.EndTime
                 );
 
-                // Apply proximity-based animation if an active letter is found
-                if (activeLetterIndex !== -1) {
+                if (usesCalmerSpring()) {
+                  // Spring: each letter follows its own timing, so the letters around the active one
+                  // don't rise and fall with it. Its glow runs from its start to the word's end, so it
+                  // fades out slowly behind the singing instead of dropping when the next letter starts.
+                  const ownProgress = getProgressPercentage(ProcessedPosition, letter.StartTime, letter.EndTime);
+                  targetScale = LetterScaleSpline.at(ownProgress);
+                  targetYOffset = LetterYOffsetSpline.at(ownProgress);
+                  // The glow curve bulges to ~1.4 between its two peaks, which over this longer span would
+                  // hold the glow at full strength; capped at 1.
+                  targetGlow = Math.min(
+                    1,
+                    GlowSpline.at(getProgressPercentage(ProcessedPosition, letter.StartTime, word.EndTime))
+                  );
+                } else if (activeLetterIndex !== -1) {
+                  // Apply proximity-based animation if an active letter is found
                   // Get the base animation values for the active letter
                   const percentageCount = $simpleLyricsMode.get()
                     ? getProgressPercentage(ProcessedPosition, word.StartTime, word.EndTime)
@@ -1818,13 +1850,11 @@ export function Animate(position: number, target?: { type: "Syllable" | "Line"; 
                   targetGlow = restingGlow + (baseGlow - restingGlow) * glowFalloff;
                 } // else - if no active letter, targets remain at resting state set above
 
-                // Only override values for NotSung letters or for letters in a non-Active word
-                if (letterState === "NotSung" && !$simpleLyricsMode.get()) {
-                  // NotSung letters always use resting values
+                if (!usesCalmerSpring() && letterState === "NotSung" && !$simpleLyricsMode.get()) {
                   targetScale = LetterScaleSpline.at(0);
                   targetYOffset = LetterYOffsetSpline.at(0);
                   targetGlow = GlowSpline.at(0);
-                } else if (letterState === "Sung" && activeLetterIndex === -1) {
+                } else if (!usesCalmerSpring() && letterState === "Sung" && activeLetterIndex === -1) {
                   // Only apply SungLetterGlow to letters in words that don't have an active letter
                   // This preserves our proximity-based animation for active words
                   targetGlow = GlowSpline.at(SungLetterGlow);
@@ -1927,13 +1957,13 @@ export function Animate(position: number, target?: { type: "Syllable" | "Line"; 
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-blur-radius",
-                  `${4 + 12 * currentGlow}px`,
+                  `${letterGlowBlur(currentGlow)}px`,
                   0.5
                 );
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-opacity",
-                  `${currentGlow * LetterGlowMultiplier_Opacity}%`,
+                  `${letterGlowOpacity(currentGlow)}%`,
                   1
                 );
               }
@@ -1992,13 +2022,13 @@ export function Animate(position: number, target?: { type: "Syllable" | "Line"; 
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-blur-radius",
-                  `${4 + 12 * currentGlow}px`,
+                  `${letterGlowBlur(currentGlow)}px`,
                   0.5
                 );
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-opacity",
-                  `${currentGlow * LetterGlowMultiplier_Opacity}%`,
+                  `${letterGlowOpacity(currentGlow)}%`,
                   1
                 );
               }
@@ -2054,13 +2084,13 @@ export function Animate(position: number, target?: { type: "Syllable" | "Line"; 
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-blur-radius",
-                  `${4 + 12 * currentGlow}px`,
+                  `${letterGlowBlur(currentGlow)}px`,
                   0.5
                 );
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-opacity",
-                  `${currentGlow * LetterGlowMultiplier_Opacity}%`,
+                  `${letterGlowOpacity(currentGlow)}%`,
                   1
                 );
               }
@@ -2440,13 +2470,13 @@ export function Animate(position: number, target?: { type: "Syllable" | "Line"; 
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-blur-radius",
-                  `${4 + 12 * currentGlow}px`,
+                  `${letterGlowBlur(currentGlow)}px`,
                   0.5
                 );
                 setStyleIfChanged(
                   letter.HTMLElement,
                   "--text-shadow-opacity",
-                  `${currentGlow * LetterGlowMultiplier_Opacity}%`,
+                  `${letterGlowOpacity(currentGlow)}%`,
                   1
                 );
               }

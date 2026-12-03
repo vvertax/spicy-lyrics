@@ -10,6 +10,13 @@ import { comparisonLineSources } from "./TTMLDrop.ts";
 import { quoteCard } from "./CreativeTools.ts";
 import { reviewLyrics } from "./ReviewTools.ts";
 import { toast } from "sonner";
+import { subtitleLines, timedLineAt } from "./SubtitleModel.ts";
+
+const repeatActions = new WeakMap<HTMLElement, () => boolean>();
+export function repeatCurrentLyric(page: HTMLElement): boolean {
+  return repeatActions.get(page)?.() ?? false;
+}
+
 export function bindLineActions(page:HTMLElement){
  const doc=page.ownerDocument;let menu:HTMLElement|null=null;let restore:HTMLElement|null=null;
  let repeat:{start:number;end:number;uri:string}|null=null;
@@ -19,6 +26,20 @@ export function bindLineActions(page:HTMLElement){
  let repeatTimer:number|undefined;
  const stop=()=>{if(repeatTimer!==undefined)doc.defaultView!.clearInterval(repeatTimer);repeatTimer=undefined;};
  const startRepeat=()=>{stop();repeatTimer=doc.defaultView!.setInterval(()=>{if(!repeat||!page.isConnected||SpotifyPlayer.GetUri()!==repeat.uri){repeat=null;stop();return;}if(GetProgress()>=repeat.end)SpotifyPlayer.Seek(repeat.start);},50);};
+ const endRepeat=()=>{repeat=null;stop();};
+ const repeatLine=(timing:{start:number;end:number})=>{
+  const uri=SpotifyPlayer.GetUri();
+  if(!uri||timing.end<=timing.start)return false;
+  repeat={...timing,uri};startRepeat();SpotifyPlayer.Seek(timing.start);
+  if(!Spicetify.Player.isPlaying())Spicetify.Player.togglePlay();
+  return true;
+ };
+ const toggleRepeat=()=>{
+  if(repeat&&repeat.uri===SpotifyPlayer.GetUri()){endRepeat();return true;}
+  const line=timedLineAt(subtitleLines(getDisplayedLyrics(SpotifyPlayer.GetUri())),GetProgress());
+  return line ? repeatLine(line) : false;
+ };
+ repeatActions.set(page,toggleRepeat);
  const open=(event:MouseEvent)=>{
   const line=(event.target as Element).closest<HTMLElement>('.line:not(.musical-line)');if(!line||!page.contains(line))return;
   let data:any,index:number;
@@ -37,12 +58,12 @@ export function bindLineActions(page:HTMLElement){
   add('Create Quote Card',()=>{void quoteCard(doc,index,data).catch(e=>toast.error(String(e)));});
   add('Review Lyrics',()=>reviewLyrics(doc,data,index));
   const timing=comparisonTiming(data.Content[index]);
-  if(timing.end>timing.start)add('Repeat line',()=>{const uri=SpotifyPlayer.GetUri();if(uri){repeat={...timing,uri};startRepeat();SpotifyPlayer.Seek(timing.start);if(!Spicetify.Player.isPlaying())Spicetify.Player.togglePlay();}});
-  if(repeat)add('Stop repeating',()=>{repeat=null;stop();});
+  if(timing.end>timing.start)add('Repeat line',()=>{repeatLine(timing);});
+  if(repeat)add('Stop repeating',endRepeat);
   doc.body.append(menu);const rect=menu.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(event.clientX,doc.defaultView!.innerWidth-rect.width-8))+'px';menu.style.top=Math.max(8,Math.min(event.clientY,doc.defaultView!.innerHeight-rect.height-8))+'px';menu.querySelector('button')?.focus();
  };
  const outside=(event:PointerEvent)=>{if(!menu?.contains(event.target as Node))close();};
  const keys=(event:KeyboardEvent)=>{if(!menu)return;if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();restore?.focus();}else if(event.key==='Tab')close();else if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){event.preventDefault();const buttons=Array.from(menu.querySelectorAll('button'));const i=buttons.indexOf(doc.activeElement as HTMLButtonElement);buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(i+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus();}};
  page.addEventListener('contextmenu',open);doc.addEventListener('pointerdown',outside);doc.addEventListener('keydown',keys,true);
- return()=>{close();repeat=null;stop();subscriptions.forEach(unsubscribe=>unsubscribe());page.removeEventListener('contextmenu',open);doc.removeEventListener('pointerdown',outside);doc.removeEventListener('keydown',keys,true);};
+ return()=>{close();endRepeat();if(repeatActions.get(page)===toggleRepeat)repeatActions.delete(page);subscriptions.forEach(unsubscribe=>unsubscribe());page.removeEventListener('contextmenu',open);doc.removeEventListener('pointerdown',outside);doc.removeEventListener('keydown',keys,true);};
 }

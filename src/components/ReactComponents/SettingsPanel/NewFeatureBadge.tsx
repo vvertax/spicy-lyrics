@@ -34,6 +34,14 @@ const NEW_FEATURES = new Set<string>(
   // 1.12.0: synced track badges and vvertax You palettes.
   "syncedLyricsTrackBadges",
   "vvertaxYouPalette",
+  // 1.14.0
+  "loadStats",
+  "copy-track-link",
+  // 1.15.0
+  "Motion Artwork Background",
+  "Lyrics while seeking",
+  "Keyboard shortcuts",
+  "When to Snow",
 ]);
 export function isNewFeature(id: string | undefined): boolean { return Boolean(id && NEW_FEATURES.has(id)); }
 export default function NewFeatureBadge({ label = "New" }: { label?: "New" | "Alpha" }) {

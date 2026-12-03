@@ -26,7 +26,8 @@ test('related-setting destinations resolve to their real tab without a search qu
 });
 const {settingsLocation,MAIN_SETTINGS_SECTIONS}=await bundle('src/components/ReactComponents/SettingsPanel/SettingsLayout.ts');
 test('all previous settings tabs reopen their new parent and group',()=>{
- assert.equal(MAIN_SETTINGS_SECTIONS.length,8);
+ assert.equal(MAIN_SETTINGS_SECTIONS.length,9);
+ assert.deepEqual(settingsLocation('Keyboard shortcuts'),{section:'Advanced',group:'Keyboard shortcuts'});
  for(const [old,section,group] of [['Background','Appearance','Background'],['Effects','Lyrics Display','Effects'],['Bug report','Advanced','Diagnostic report'],['TTML Reviewer','Advanced','TTML Reviewer'],['History','Advanced','Settings history']])assert.deepEqual(settingsLocation(old),{section,group});
  for(const section of [...MAIN_SETTINGS_SECTIONS,'Favorites'])assert.deepEqual(settingsLocation(section),{section});
  assert.deepEqual(settingsLocation('obsolete'),{section:'Appearance'});

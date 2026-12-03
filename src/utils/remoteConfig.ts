@@ -125,10 +125,7 @@ export const DEFAULT_REMOTE_CONFIG = {
     timeoutMs: 15000,
   },
   pebbles: {
-    // The Winter tab, its snow and frost, and the `pebbles` query sent next to lyrics
-    // requests. Off hides all of it; on shows it, and it runs unless the user turns it off.
-    // Turn on only once the API serves `pebbles`: one without it refuses the whole
-    // request, lyrics included.
+    // Enables the Winter section and the separate winter-track lookup.
     enabled: false,
     // How long a track's answer is kept before its next uncached lyrics request asks again.
     cacheDays: 3,
@@ -149,13 +146,11 @@ export const DEFAULT_REMOTE_CONFIG = {
     bt: false,
   },
   clientChecks: {
-    noticeDelayMs: 600,
     silentWaitMs: 15000,
     runTimeoutMs: 25000,
     refreshBeforeMs: 1800000,
     intakeTimeoutMs: 10000,
     sessionWaitMs: 10000,
-    heldRetryMs: 600000,
     failBackoffBaseMs: 60000,
     failBackoffMaxMs: 1800000,
     skipCooldownMs: 1800000,

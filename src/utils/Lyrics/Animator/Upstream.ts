@@ -3,7 +3,7 @@ import type { AnimatorValues } from "./Tuning.ts";
 // Spikerko/spicy-lyrics main, 2a14863f8c29782f9ab3becff2b1360dfb74a4fb.
 // Keep Default independent of the editable registry and Pixel tuning defaults.
 export const UPSTREAM_ANIMATOR_VALUES: Readonly<AnimatorValues> = Object.freeze({
-  wordPeakScale: 1.0505,
+  wordPeakScale: 1.04,
   letterPeakScale: 1.175,
   verticalStrength: 1,
   glowStrength: 1,
@@ -11,7 +11,7 @@ export const UPSTREAM_ANIMATOR_VALUES: Readonly<AnimatorValues> = Object.freeze(
   scaleFrequency: .88,
   scaleDamping: .64,
   verticalFrequency: 1.45,
-  verticalDamping: .4,
+  verticalDamping: .52,
   glowFrequency: 1.18,
   glowDamping: .56,
 });

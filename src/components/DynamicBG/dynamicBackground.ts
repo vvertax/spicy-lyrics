@@ -164,6 +164,7 @@ export function getBackgroundMotionState() {
       rendering: runningKawarps.has(kawarp) && !suspendedKawarpKeys.has(key),
       inPopup: kawarpCanvases.get(kawarp)?.ownerDocument !== document,
       blurPasses: kawarp.blurPasses,
+      followsVideo: !!(kawarp as unknown as { video?: unknown }).video,
       scale: kawarp.scale,
     })),
   };
@@ -952,7 +953,7 @@ const pruneAudioAnalysisCache = (activeTrackUri: string) => {
   }
 };
 
-const getAudioAnalysisForTrack = async (uri: string): Promise<AudioAnalysisData | null> => {
+export const getAudioAnalysisForTrack = async (uri: string): Promise<AudioAnalysisData | null> => {
   if (audioAnalysisCache.has(uri)) {
     return audioAnalysisCache.get(uri)!;
   }

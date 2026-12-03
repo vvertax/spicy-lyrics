@@ -23,9 +23,21 @@ import EffectsSection from "./EffectsSection.tsx";
 import InterfaceSection from "./InterfaceSection.tsx";
 import LyricsSection from "./LyricsSection.tsx";
 import SourcesSection from "./SourcesSection.tsx";
+import WinterSection from "./WinterSection.tsx";
+import ShortcutsSection from "./ShortcutsSection.tsx";
+import { $winterAvailable } from "../../DynamicBG/Seasonal/WinterSettings.ts";
 import Footer from "./Footer.tsx";
 import { matches, Row, RevealedSettingContext, NavigateSettingContext, SearchBar, ShowHiddenSettingsInSearchContext, FavoriteSettingsContext, EditFavoritesContext } from "./components.tsx";
 import { AdvancedIcon, AboutIcon, FavoritesIcon, AppearanceIcon, PlaybackIcon, ExperimentsIcon, InterfaceIcon, LyricsIcon, SourcesIcon } from "./icons.tsx";
+
+const WinterIcon = (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {[0, 60, 120].map((angle) => (
+      <path key={angle} transform={`rotate(${angle} 8 8)`} d="M8 1.5v13M6.6 2.2 8 3.6l1.4-1.4M6.6 13.8 8 12.4l1.4 1.4" />
+    ))}
+  </svg>
+);
 
 const TABS = [
   ["Favorites", "Favorites", FavoritesIcon],
@@ -33,6 +45,7 @@ const TABS = [
   ["Lyrics", "Lyrics Display", LyricsIcon],
   ["Playback", "Playback", PlaybackIcon],
   ["Interface", "Interface", InterfaceIcon],
+  ["Winter", "Winter", WinterIcon],
   ["Sources", "Sources", SourcesIcon],
   ["Experiments", "Experiments", ExperimentsIcon],
   ["Advanced", "Advanced", AdvancedIcon],
@@ -41,6 +54,7 @@ const TABS = [
 
 export type SettingsPanelState = { query: string; sectionFilter: string; scrollTop: number; targetSettingId?: string; expandedGroup?: string };
 export default function SettingsPanel({ onOpenHiddenSettings, onManageAnimator, initialState, onStateChange }: { onOpenHiddenSettings?: () => void; onManageAnimator?: (state: SettingsPanelState) => void; initialState?: SettingsPanelState; onStateChange?: (state: SettingsPanelState) => void }) {
+  const winterAvailable = useStore($winterAvailable);
   const language = useStore($uiLanguage);
   const design = useStore($settingsDesign);
   const favorites = useStore($favoriteSettings);
@@ -49,7 +63,8 @@ export default function SettingsPanel({ onOpenHiddenSettings, onManageAnimator, 
   const initialLocation = settingsLocation(initialState?.sectionFilter ?? "Appearance");
   const [selectedSection, setSectionFilter] = useState<string>(initialLocation.section === "Favorites" && !hasFavorites ? "Appearance" : initialLocation.section);
   const [expandedGroup, setExpandedGroup] = useState<string | undefined>(initialState?.expandedGroup ?? (initialState?.targetSettingId ? settingDestination(initialState.targetSettingId)?.group : undefined) ?? initialLocation.group);
-  const sectionFilter = selectedSection === "Favorites" && !hasFavorites ? "Appearance" : selectedSection;
+  const sectionFilter = (selectedSection === "Favorites" && !hasFavorites) ||
+    (selectedSection === "Winter" && !winterAvailable) ? "Appearance" : selectedSection;
   const allowHidingSettings = useStore($allowHidingSettings);
   const hideHidingIcon = useStore($hideHidingIcon);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -77,7 +92,7 @@ export default function SettingsPanel({ onOpenHiddenSettings, onManageAnimator, 
   const searching = Boolean(query.trim());
   const favoritesOnly = !searching && sectionFilter === "Favorites";
   const [editFavorites, setEditFavorites] = useState(false);
-  const tabs = TABS.filter(([, tab]) => tab !== "Favorites" || hasFavorites);
+  const tabs = TABS.filter(([, tab]) => (tab !== "Favorites" || hasFavorites) && (tab !== "Winter" || winterAvailable));
   useEffect(() => { if (!hasFavorites && selectedSection === "Favorites") setSectionFilter("Appearance"); }, [hasFavorites, selectedSection]);
 
   useEffect(() => {
@@ -112,6 +127,7 @@ export default function SettingsPanel({ onOpenHiddenSettings, onManageAnimator, 
     "Lyrics Display": "Lyric rendering, text size and animation effects.",
     Effects: "Animation presets and effects, tuned to your preference.",
     Interface: "Choose how Spicy Lyrics fits into Spotify.",
+    Winter: "Seasonal extras for winter songs, here until the new year.",
     Sources: "Choose where lyrics come from and set their priority.",
     Experiments: "These features are still being shaped. Toggle one off if you prefer how things worked before.",
     History: "Undo settings or hold a change to compare its previous appearance.",
@@ -167,6 +183,8 @@ export default function SettingsPanel({ onOpenHiddenSettings, onManageAnimator, 
                 {(searching || favoritesOnly) && <div className="sl-sp-card"><EffectsSection query={query} sectionFilter="All" onManageAnimator={manageAnimator} /></div>}
                 {!searching && !favoritesOnly && sectionFilter === "Lyrics Display" && <div className="sl-sp-card"><EffectsSection query="" sectionFilter="Effects" onManageAnimator={manageAnimator} /></div>}
                 {(searching || favoritesOnly || sectionFilter === "Interface") && <div className="sl-sp-card"><InterfaceSection query={query} sectionFilter={filter} /></div>}
+                {searching && <ShortcutsSection query={query} />}
+                {winterAvailable && (searching || sectionFilter === "Winter") && <WinterSection query={query} />}
                 {(searching || favoritesOnly || sectionFilter === "Sources") && <div className="sl-sp-card"><SourcesSection query={query} sectionFilter={filter} /></div>}
                 {(searching || favoritesOnly || sectionFilter === "Advanced") && <div className="sl-sp-card"><DeveloperSection query={query} sectionFilter={filter} onOpenHiddenSettings={onOpenHiddenSettings ?? (() => {})} /></div>}
                 {favoritesOnly && <div className="sl-sp-card"><ExperimentSettings advancedOnly showBuiltIn /></div>}
@@ -176,6 +194,7 @@ export default function SettingsPanel({ onOpenHiddenSettings, onManageAnimator, 
                   <SettingsGroup title="TTML Reviewer" {...groupProps("TTML Reviewer")}><ReviewerPane /></SettingsGroup>
                   <SettingsGroup title="Diagnostic report" {...groupProps("Diagnostic report")}><BugReportPane /></SettingsGroup>
                   <SettingsGroup title="Settings history" {...groupProps("Settings history")}><HistoryPanel /></SettingsGroup>
+                  <SettingsGroup title="Keyboard shortcuts" {...groupProps("Keyboard shortcuts")}><ShortcutsSection query="" /></SettingsGroup>
                 </>}
                 {(searching || favoritesOnly) && <BugReportPane query={query} compact />}
                 {searching && matches(query, "Settings history", "Undo settings or hold a change to compare its previous appearance.") && <Row label="Settings history" description="Undo settings or hold a change to compare its previous appearance."><button className="sl-sp-btn" type="button" onClick={() => {selectTab("Advanced");setExpandedGroup("Settings history");}}>Open</button></Row>}

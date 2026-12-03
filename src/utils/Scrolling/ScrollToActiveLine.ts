@@ -400,7 +400,7 @@ const GetCenterScrollOffset = (container: HTMLElement) => {
   const page = container.closest("#SpicyLyricsPage")?.classList;
   if (IsPIP) return Math.min(50, Math.round(container.clientHeight * 0.15));
   return page?.contains("Fullscreen") && !page.contains("CanvasImmersive") &&
-    (lyricsUseRefreshedLayout() || page.contains("Exp_PlayerBelowCover")) ? 85 : 50;
+    (lyricsUseRefreshedLayout() || page.contains("Exp_PlayerBelowCover")) ? 85 : 60;
 };
 
 const ScrollTo = (

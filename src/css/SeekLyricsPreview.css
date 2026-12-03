@@ -1,0 +1,55 @@
+.sl-seek-lyrics {
+  position: fixed;
+  z-index: 2100;
+  transform: translate(-50%, -100%);
+  max-width: min(440px, calc(100vw - 24px));
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #282828;
+  color: #fff;
+  box-shadow: 0 4px 18px #0007;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+:root[data-sl-design="vvertax-you"] .sl-seek-lyrics {
+  background: var(--you-container-high);
+  color: var(--you-text);
+}
+
+#SpicyLyricsPage .Timeline .ScrubPreview.HasLyric {
+  width: max-content;
+  max-width: min(100%, 300px);
+  box-sizing: border-box;
+  padding: 6px 10px 8px;
+  border-radius: 10px;
+  background: rgb(20 20 24 / 88%);
+  text-align: center;
+}
+
+:root[data-sl-design="vvertax-you"] #SpicyLyricsPage .Timeline .ScrubPreview.HasLyric {
+  background: color-mix(in srgb, var(--you-container-high) 94%, transparent);
+  color: var(--you-text);
+}
+
+#SpicyLyricsPage .Timeline .HasLyric .ScrubPreviewValue {
+  display: block;
+  margin-bottom: 4px;
+  opacity: 0.72;
+  font-size: 0.8em;
+}
+
+#SpicyLyricsPage .Timeline .HasLyric .ScrubPreviewLyric:not([hidden]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: clamp(11px, 0.88em, 15px);
+  font-weight: 600;
+  line-height: 1.26;
+}

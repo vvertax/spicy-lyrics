@@ -54,7 +54,7 @@ function hasLineGaps(lyrics: any, minGapSec = 0.3, maxGapSec = 5.0): boolean {
   return false;
 }
 
-function getLyricsTypeScore(lyrics: any): number {
+export function getLyricsTypeScore(lyrics: any): number {
   if (!lyrics || typeof lyrics !== "object") {
     return 0;
   }
@@ -154,18 +154,12 @@ export async function fetchLyricsFromProviders(
   let bestResult: ExternalLyricsResult | null = null;
   let queuedResult: ExternalLyricsResult | null = null;
   let bestScore = 0;
-  let hadPreferredResult = false;
+  let retryOnPlayback = false;
   let appleResult: ExternalLyricsResult | null = null;
   let appleScore = 0;
   let appleTried = false;
 
   for (const provider of order) {
-    // If a preferred source (spicy/musixmatch) already gave us something,
-    // lrclib and netease are unlikely to improve on it — skip them.
-    if (hadPreferredResult && (provider === "lrclib" || provider === "netease")) {
-      continue;
-    }
-
     const result = await (providerRequests.get(provider) ?? Promise.resolve(null));
     checkRequest(options.signal);
 
@@ -178,6 +172,7 @@ export async function fetchLyricsFromProviders(
     }
 
     if (result?.status === 503) queuedResult = result;
+    if (result?.retryOnPlayback || result?.status === 503) retryOnPlayback = true;
     if (!result?.lyrics) {
       continue;
     }
@@ -186,10 +181,6 @@ export async function fetchLyricsFromProviders(
     if (score > bestScore) {
       bestResult = result;
       bestScore = score;
-    }
-
-    if (provider === "spicy" || provider === "musixmatch" || provider === "apple") {
-      hadPreferredResult = true;
     }
 
     if (score >= 3) {
@@ -210,8 +201,12 @@ export async function fetchLyricsFromProviders(
   // Final tiebreak: prefer Apple Music if it scored strictly higher, or tied and has real gaps.
   if (prioritizeApple && appleResult) {
     if (appleScore > bestScore || (appleScore === bestScore && hasLineGaps(appleResult.lyrics))) {
-      return appleResult;
+      bestResult = appleResult;
     }
+  }
+
+  if (bestResult && retryOnPlayback && bestScore < 3) {
+    return { ...bestResult, retryOnPlayback: true };
   }
 
   // A queue only blocks presentation when no enabled provider has usable lyrics.

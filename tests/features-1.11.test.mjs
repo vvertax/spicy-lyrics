@@ -39,6 +39,11 @@ test('reorder, source changes and hidden-window cancellation discard late prefet
 test('failed or queued preloads never become empty lyrics or trigger repeated requests',async()=>{
  const c=new NextLyricsCache();let calls=0;const load=async()=>{calls++;return {status:503,lyrics:null}};c.plan(track('a'),'s',load);assert.equal(await c.take('spotify:track:a','s'),null);c.plan(track('a'),'s',load);assert.equal(calls,1);
 });
+test('a prefetched line fallback after a temporary provider failure is retried on playback', async () => {
+ const cache = new NextLyricsCache();
+ cache.plan(track('a'), 'sig', async () => ({ status: 200, lyrics: { Type: 'Line' }, retryOnPlayback: true }));
+ assert.equal(await cache.take('spotify:track:a', 'sig'), null);
+});
 test('diagnostic errors are bounded, copied defensively and redact secrets and identities',()=>{
  const message='Bearer abc.secret token=hello https://example.org/test?token=hidden spotify:track:123 test@example.org';const safe=redactDiagnostic(message);
  for(const secret of ['abc.secret','hello','hidden','test@example.org','spotify:track:123'])assert.equal(safe.includes(secret),false);

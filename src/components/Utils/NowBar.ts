@@ -1,3 +1,6 @@
+import { seekLineAt } from "./SeekLyricsPreview.ts";
+import { getDisplayedLyrics } from "../../utils/Lyrics/DisplayedLyrics.ts";
+import { subtitleLines } from "./SubtitleModel.ts";
 import { visibleInterval } from "../../utils/WindowActivity.ts";
 import BlobURLMaker from "../../utils/BlobURLMaker.ts";
 import { GetCurrentLyricsContainerInstance } from "../../utils/Lyrics/Applyer/CreateLyricsContainer.ts";
@@ -7,6 +10,7 @@ import {
   $alwaysShowInFullscreen,
   $releaseYearPosition,
   $showVolumeSlider,
+  $seekLyricsPreview,
 } from "../../utils/stores.ts";
 import Defaults from "../Global/Defaults.ts";
 import { onExperimentChange } from "../../utils/experiments.ts";
@@ -42,11 +46,25 @@ function CreateScrubPreview(host: HTMLElement, keepInsideHost: boolean) {
   const el = host.ownerDocument.createElement("div");
   el.className = "ScrubPreview";
   el.setAttribute("aria-hidden", "true");
+  const value = host.ownerDocument.createElement("span");
+  value.className = "ScrubPreviewValue";
+  el.append(value);
+  let lyric: HTMLSpanElement | undefined;
   host.appendChild(el);
 
   return {
-    Show: (text: string, point: number, vertical: boolean) => {
-      setText(el, text);
+    Show: (text: string, point: number, vertical: boolean, lyricText?: string) => {
+      setText(value, text);
+      if (lyricText && !lyric) {
+        lyric = host.ownerDocument.createElement("span");
+        lyric.className = "ScrubPreviewLyric";
+        el.append(lyric);
+      }
+      if (lyric) {
+        lyric.hidden = !lyricText;
+        if (lyricText) setText(lyric, lyricText);
+      }
+      el.classList.toggle("HasLyric", Boolean(lyricText));
       el.classList.toggle("Vertical", vertical);
       const rect = host.getBoundingClientRect();
       const scale = vertical
@@ -632,6 +650,8 @@ function OpenNowBar(skipSaving: boolean = false) {
         const timelineWindow = timelineDocument.defaultView ?? window;
         const scrubPreview = CreateScrubPreview(TimelineElem, true);
         let isHovering = false;
+        let lyricSource: unknown;
+        let lyricLines = subtitleLines(null);
 
         const previewAt = (clientX: number) => {
           const duration = isDragging ? draggingDurationMs : SpotifyPlayer.GetDuration() ?? 0;
@@ -642,7 +662,14 @@ function OpenNowBar(skipSaving: boolean = false) {
           }
           const x = Math.max(rect.left, Math.min(rect.right, clientX));
           const positionMs = Math.floor(((x - rect.left) / rect.width) * duration);
-          scrubPreview.Show(FormatPlaybackTime(positionMs), x, false);
+          const uri = SpotifyPlayer.GetUri();
+          const source = $seekLyricsPreview.get() && uri ? getDisplayedLyrics(uri) : null;
+          if (source !== lyricSource) {
+            lyricSource = source;
+            lyricLines = subtitleLines(source);
+          }
+          const lyric = uri && source ? seekLineAt(lyricLines, positionMs, uri)?.text : undefined;
+          scrubPreview.Show(FormatPlaybackTime(positionMs), x, false, lyric);
         };
 
         const handleHoverMove = (event: PointerEvent) => {

@@ -17,3 +17,8 @@ export default async function fetchLyrics(u:string){if(u!==uri())return null;con
 
 export const GetLyricsAnsweredFrom = () => "Demo";
 export const HoldsTemporaryUpload = () => false;
+
+export async function loadLyricsForSeekPreview(target: string, signal: AbortSignal) {
+  if (signal.aborted || target !== uri()) return null;
+  return structuredClone(fixture(getSongKey(target)));
+}

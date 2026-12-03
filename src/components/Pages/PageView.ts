@@ -207,6 +207,21 @@ let MetadataScroller: TextScroller | null = null;
 export let PageContainer: HTMLElement | null = null;
 export let IsCardMode = false;
 
+export async function CloseLyricsPage(): Promise<void> {
+  if (IsPIP) {
+    await ClosePopupLyrics();
+    globalThis.focus();
+    return;
+  }
+  if (IsExternalCinemaLyrics) {
+    await CloseExternalCinemaLyrics();
+    globalThis.focus();
+    return;
+  }
+  if ((Fullscreen.IsOpen || IsFullscreenClosing()) && !(await Fullscreen.Close())) return;
+  Session.GoBackFrom("/SpicyLyrics");
+}
+
 $animatorPreset.listen(() => {
   if (!PageContainer) return;
   applyAnimatorPreset(PageContainer);
@@ -891,21 +906,7 @@ function AppendViewControls(ReAppend: boolean = false) {
 
     const closeButton = elem.querySelector("#Close");
     if (closeButton) {
-      closeButton.addEventListener("click", async () => {
-        if (IsPIP) {
-          await ClosePopupLyrics();
-          globalThis.focus();
-          return;
-        }
-        if (IsExternalCinemaLyrics) {
-          await CloseExternalCinemaLyrics();
-          globalThis.focus();
-          return;
-        }
-
-        if ((Fullscreen.IsOpen || IsFullscreenClosing()) && !(await Fullscreen.Close())) return;
-        Session.GoBackFrom("/SpicyLyrics");
-      });
+      closeButton.addEventListener("click", CloseLyricsPage);
       try {
         if (!IsPIP) {
           Tooltips.Close = createTooltip(closeButton, {

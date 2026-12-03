@@ -31,6 +31,7 @@ export type TimedWordLine = {
 export type ExternalLyricsResult = {
   lyrics: any;
   status: number;
+  retryOnPlayback?: boolean;
   stats?: {
     startedAt: number;
     query: QueryStats;

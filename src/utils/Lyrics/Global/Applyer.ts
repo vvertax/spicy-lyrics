@@ -312,7 +312,7 @@ export default async function ApplyLyrics(lyricsContent: [object | string, numbe
   ClearLyricsContentArrays();
   ClearScrollSimplebar();
   ClearLyricsPageContainer();
-  ClientCheckYield();
+  ClientCheckYield(uri);
   CleanUpIsByCommunity();
   CleanUpLoadStats();
 

@@ -1,11 +1,20 @@
 # Changelog
 
+## 1.15.0
+
+- Port winter snow, frost and music-reactive effects from Spicy Lyrics 6.6.0.
+- Optionally preview synced lyrics on the Spicy Lyrics timeline and while dragging Spotify's playback slider.
+- Add customizable shortcuts for lyrics, subtitles, line repeat and quote cards.
+- Port animated artwork backgrounds, calmer Spring animations, Quick Check improvements and romanization fixes from Spicy Lyrics 6.6.10.
+
 ## 1.14.0
 
 - Changes from [Spicy Lyrics 6.6.0.](https://github.com/Spikerko/spicy-lyrics/releases/tag/6.6.0) have been implemented.
 - A “Copy Link” quick button has been added for the current Spotify track.
 - Add a Developer Mode command to preview Quick Check locally.
 - Load Russian or English update notes according to the interface language.
+- Hotfix 1: Refresh older line-synced cache entries and retry word-sync sources after a temporary provider failure.
+- Hotfix 2: Run Quick Check in the background and show its card when confirmation is needed.
 
 ## 1.13.1
 

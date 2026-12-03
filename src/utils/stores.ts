@@ -370,6 +370,8 @@ export const $musixmatchToken = persistAtom<string>("musixmatchToken", "");
 export const $showVolumeSlider = persistAtom<boolean>("showVolumeSlider", false);
 // The album's animated cover, played over the still one when it has one.
 export const $motionArtwork = persistAtom<boolean>("motionArtwork", true);
+// While the motion artwork plays on the NowBar cover, the dynamic background is drawn from it.
+export const $motionArtworkBackground = persistAtom<boolean>("motionArtworkBackground", true);
 // With Canvas Stage on, what plays when a song has both a Canvas and motion artwork.
 export type MotionArtworkPriority = "motion" | "canvas";
 export const $motionArtworkPriority = persistAtom<MotionArtworkPriority>("motionArtworkPriority", "motion");
@@ -434,6 +436,7 @@ export const $duetOtherColor=persistAtom<string>("duetOtherColor","#ffb4cd");
 export const $favoriteSettings = persistAtom<string[]>("favoriteSettings", []);
 
 // Both the floating panel and the quick action use this preference.
+export const $seekLyricsPreview = persistAtom<boolean>("seekLyricsPreview", false);
 export const $subtitlesEnabled = persistAtom<boolean>("subtitlesEnabled", false);
 export type SubtitleLayout = { anchor: "player" | "top" | "corner" | "free"; width: number; x: number; y: number };
 export const $subtitleLayout = persistAtom<SubtitleLayout>("subtitleLayout", { anchor: "player", width: 780, x: .5, y: .5 });

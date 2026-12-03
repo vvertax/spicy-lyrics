@@ -1,0 +1,190 @@
+/* Material roles shared with the extension. Each Spotify surface derives its own tone. */
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] {
+  --sl-spotify-chrome: color-mix(in oklab, var(--you-surface) 86%, var(--you-container));
+  --sl-spotify-main: var(--you-surface);
+  --sl-spotify-panel: color-mix(in oklab, var(--you-container) 85%, var(--you-surface));
+  --sl-spotify-raised: var(--you-container-high);
+  --sl-spotify-seam: color-mix(in oklab, var(--you-divider) 45%, transparent);
+  --sl-spotify-hover: color-mix(in oklab, var(--you-text) 8%, transparent);
+  --sl-spotify-pressed: color-mix(in oklab, var(--you-text) 13%, transparent);
+  --sl-spotify-selected: var(--you-tonal);
+  --sl-spotify-on-selected: var(--you-on-tonal);
+  --sl-spotify-large-shape: 20px;
+  --sl-spotify-medium-shape: 12px;
+  --sl-spotify-full-shape: 999px;
+  --sl-spotify-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root, [data-testid="root"], .Root :is(.encore-dark-theme, .encore-light-theme),
+  #context-menu, #preview-player
+) {
+  --background-base: var(--sl-spotify-main);
+  --background-highlight: var(--sl-spotify-raised);
+  --background-press: var(--you-tonal);
+  --background-elevated-base: var(--sl-spotify-raised);
+  --background-elevated-highlight: var(--you-tonal);
+  --background-elevated-press: var(--sl-spotify-panel);
+  --background-tinted-base: var(--sl-spotify-hover);
+  --background-tinted-highlight: var(--sl-spotify-pressed);
+  --background-tinted-press: var(--sl-spotify-selected);
+  --text-base: var(--you-text);
+  --text-subdued: var(--you-muted);
+  --text-bright-accent: var(--you-primary);
+  --essential-base: var(--you-text);
+  --essential-subdued: var(--you-outline);
+  --essential-bright-accent: var(--you-primary);
+  --decorative-subdued: var(--you-divider);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__top-container, .Root__globalNav, [data-testid="global-nav-bar"], .main-globalNav-globalNav
+) {
+  background-color: var(--sl-spotify-chrome);
+  color: var(--you-text);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] .main-view-container {
+  background-color: var(--sl-spotify-main);
+  color: var(--you-text);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__nav-bar, .Root__right-sidebar, .Root__right-sidebar > aside,
+  [data-testid="your-library"], [data-testid="queue-panel"], [data-testid="now-playing-view"]
+) {
+  background-color: var(--sl-spotify-panel);
+  color: var(--you-text);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__now-playing-bar, [data-testid="now-playing-bar"], #preview-player
+) {
+  background-color: var(--sl-spotify-chrome);
+  color: var(--you-text);
+  box-shadow: inset 0 1px var(--sl-spotify-seam);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  #context-menu [role="menu"], .Root [data-testid="global-nav-bar"] input[type="search"],
+  .Root .main-globalNav-searchInput, [data-testid="search-input"][data-top-bar-search]
+) {
+  background-color: var(--sl-spotify-raised);
+  color: var(--you-text);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  [data-testid="global-nav-bar"], .Root__nav-bar, .Root__right-sidebar
+) :is(button, a)[aria-current="page"] {
+  background-color: var(--sl-spotify-selected);
+  color: var(--sl-spotify-on-selected);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__now-playing-bar, [data-testid="now-playing-bar"]
+) [data-testid="control-button-playpause"] {
+  /* Encore applies the fill to the inner surface with its own color set. */
+  --sl-spotify-play: var(--you-primary);
+  --background-base: var(--sl-spotify-play);
+  --text-base: var(--you-on-primary);
+  border-radius: var(--sl-spotify-full-shape);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__now-playing-bar, [data-testid="now-playing-bar"]
+) :is(
+  [data-testid="control-button-playpause"] > [class*="button-primary__inner"],
+  [data-testid="control-button-playpause"]:not(:has(> [class*="button-primary__inner"]))
+) {
+  background-color: var(--sl-spotify-play);
+  color: var(--you-on-primary);
+  border-radius: inherit;
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__now-playing-bar, [data-testid="now-playing-bar"]
+) :is(.playback-progressbar, .volume-bar, .progress-bar) {
+  --fg-color: var(--you-primary);
+  --is-active-fg-color: var(--you-primary);
+  --bg-color: var(--you-divider);
+  --mg-color: var(--you-outline);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  [data-testid="global-nav-bar"], .Root__nav-bar, .Root__right-sidebar,
+  .Root__now-playing-bar, [data-testid="now-playing-bar"]
+) :is(a, button, input):focus-visible {
+  outline: 2px solid var(--you-primary);
+  outline-offset: 2px;
+}
+
+/* Shape and state are scoped to existing Spotify controls, including portal menus. */
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__nav-bar, .Root__right-sidebar > aside, #context-menu [role="menu"]
+) {
+  border-radius: var(--sl-spotify-large-shape);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  [data-testid="search-input"][data-top-bar-search], .main-globalNav-searchInput,
+  [data-testid="global-nav-bar"] :is(a, button)[aria-current="page"],
+  .Root__nav-bar :is(button, a)[aria-current="page"]
+) {
+  border-radius: var(--sl-spotify-full-shape);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  #context-menu [role^="menuitem"], .Root [data-testid="tracklist-row"],
+  .main-view-container .main-card-card
+) {
+  border-radius: var(--sl-spotify-medium-shape);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  #context-menu [role^="menuitem"], .Root [data-testid="tracklist-row"],
+  .main-view-container .main-card-card
+):is(:hover, :focus-visible, [data-focused]) {
+  background-color: var(--sl-spotify-hover);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  #context-menu [role^="menuitem"], .Root [data-testid="tracklist-row"],
+  .main-view-container .main-card-card
+):active {
+  background-color: var(--sl-spotify-pressed);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root [data-testid="tracklist-row"][aria-selected="true"],
+  .Root [aria-selected="true"] > [data-testid="tracklist-row"],
+  .Root__right-sidebar [role="tab"][aria-selected="true"]
+) {
+  background-color: var(--sl-spotify-selected);
+  color: var(--sl-spotify-on-selected);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] #context-menu [role^="menuitem"][aria-checked="true"] {
+  color: var(--you-primary);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__now-playing-bar, [data-testid="now-playing-bar"]
+) [data-testid="control-button-playpause"]:active {
+  border-radius: var(--sl-spotify-medium-shape);
+}
+
+:root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+  .Root__now-playing-bar, [data-testid="now-playing-bar"]
+) [data-testid="control-button-playpause"]:is(:hover, :focus-visible) {
+  --sl-spotify-play: color-mix(in oklab, var(--you-primary) 92%, var(--you-on-primary));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-sl-spotify-you][data-sl-design="vvertax-you"] :is(
+    #context-menu [role^="menuitem"], .Root [data-testid="tracklist-row"],
+    .main-view-container .main-card-card, [data-testid="control-button-playpause"],
+    [data-testid="control-button-playpause"] > [class*="button-primary__inner"]
+  ) {
+    transition: background-color 150ms var(--sl-spotify-easing), border-radius 180ms var(--sl-spotify-easing), color 150ms var(--sl-spotify-easing);
+  }
+}

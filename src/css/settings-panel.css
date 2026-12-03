@@ -1668,6 +1668,51 @@ sl-generic-modal.SpicyLyricsModal .sl-modal-overlay {
   }
 }
 
+.sl-sp-shortcut-controls,
+.sl-sp-shortcut-binding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.sl-sp-shortcut-controls {
+  row-gap: 8px;
+}
+
+.sl-sp-shortcut-binding {
+  color: var(--color-text-secondary);
+  font-size: 0.9em;
+}
+
+.sl-sp-shortcut-binding kbd {
+  min-width: 24px;
+  padding: 3px 6px;
+  border: 1px solid var(--hairline, currentColor);
+  border-radius: 6px;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: center;
+}
+
+.sl-sp-shortcut-capture {
+  width: 12em;
+  max-width: 100%;
+}
+
+.sl-sp-shortcut-error {
+  flex-basis: 100%;
+  font-size: 0.9em;
+}
+
+.sl-sp-shortcuts-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid var(--hairline, transparent);
+}
+
 .sl-sp-panel {
   box-sizing: border-box;
   display: flex;

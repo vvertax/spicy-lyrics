@@ -36,14 +36,7 @@ export class CheckCard {
     ask.textContent = "Confirm you're human to load community lyrics.";
     const done = doc.createElement("span");
     done.textContent = "All set. Loading lyrics...";
-    const wait = doc.createElement("span");
-    wait.textContent = "Your lyrics are next";
-    const dots = doc.createElement("span");
-    dots.className = "ClientCheckDots";
-    dots.setAttribute("aria-hidden", "true");
-    dots.append(doc.createElement("i"), doc.createElement("i"), doc.createElement("i"));
-    wait.appendChild(dots);
-    body.append(ask, done, wait);
+    body.append(ask, done);
 
     const slot = doc.createElement("div");
     slot.className = "ClientCheckSlot";
@@ -138,27 +131,9 @@ export class CheckCard {
   show(): void {
     this.cancelConfirm();
     this.visible = true;
-    this.element.classList.remove("Waiting", "Leaving");
+    this.element.classList.remove("Leaving");
     this.element.classList.add("Open");
     this.host.classList.add("ClientCheckOpen");
-  }
-
-  notice(): void {
-    this.visible = true;
-    this.element.classList.remove("Leaving");
-    this.element.classList.add("Open", "Waiting");
-    this.host.classList.add("ClientCheckOpen");
-  }
-
-  hide(): void {
-    this.cancelConfirm();
-    this.visible = false;
-    this.host.classList.remove("ClientCheckOpen");
-    this.element.classList.remove("Open", "Waiting");
-    this.element.classList.add("Leaving");
-    setTimeout(() => {
-      if (!this.visible) this.element.classList.remove("Leaving");
-    }, LEAVE_MS);
   }
 
   busy(): void {

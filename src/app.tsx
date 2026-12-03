@@ -8,7 +8,14 @@ import { initSyncedTrackBadges } from "./components/Utils/SyncedTrackBadges.ts";
 import { LyricsStore } from "./utils/Lyrics/fetchLyrics.ts";
 import { initNextLyricsPrefetch } from "./utils/Lyrics/PrefetchNextLyrics.ts";
 import { waitForVisibleLyrics } from "./utils/WindowActivity.ts";
+import "./css/SeekLyricsPreview.css";
+import { initSeekLyricsPreview } from "./components/Utils/SeekLyricsPreview.ts";
+import { bindLyricsShortcuts } from "./utils/LyricsShortcuts.ts";
 import { initSubtitleBar } from "./components/Utils/SubtitleBar.ts";
+import "./css/DynamicBG/WinterSnow.css";
+import "./css/DynamicBG/WinterPage.css";
+import "./components/DynamicBG/Seasonal/WinterSnow.ts";
+import "./components/DynamicBG/Seasonal/WinterPage.ts";
 import { initCoverTheme } from "./utils/CoverTheme.ts";
 import { beginSceneTrackChange } from "./components/Utils/ScenePresentation.ts";
 import { localizeDocument } from "./utils/i18n/runtime.ts";
@@ -26,7 +33,7 @@ import "./css/Lyrics/RefinedCredits.css";
 import "./css/Lyrics/ScrollToActive.css";
 import "./css/Lyrics/LoadStats.css";
 import "./css/Loaders/ClientCheck.css";
-import { ClientCheckYield, CloseClientCheckPreview } from "./utils/ClientCheck/index.ts";
+import { ClientCheckYield, CloseClientCheckPreview, ClientCheckNudge, IsClientCheckRecheck } from "./utils/ClientCheck/index.ts";
 import "./css/Loaders/LoaderContainer.css";
 import "./css/Loaders/LyricsSkeleton.css";
 import "./css/font-pack/font-pack.css";
@@ -73,7 +80,7 @@ import Global from "./components/Global/Global.ts";
 import Platform from "./components/Global/Platform.ts";
 import Session from "./components/Global/Session.ts";
 import { SpotifyPlayer } from "./components/Global/SpotifyPlayer.ts";
-import PageView, { GetPageRoot, PageContainer } from "./components/Pages/PageView.ts";
+import PageView, { CloseLyricsPage, GetPageRoot, IsCardMode, PageContainer } from "./components/Pages/PageView.ts";
 import LoadFonts, { ApplyFontPixel } from "./components/Styling/Fonts.ts";
 import { Icons } from "./components/Styling/Icons.ts";
 import Fullscreen, {
@@ -134,7 +141,7 @@ import { initSession } from "./utils/SessionManager/index.ts";
 import { CheckForUpdates } from "./utils/version/CheckForUpdates.tsx";
 import { jitter } from "./utils/jitter.ts";
 import { StartExperimentOverridesSync } from "./utils/experiments.ts";
-import { getRemoteConfig, StartRemoteConfigSync } from "./utils/remoteConfig.ts";
+import { getRemoteConfig, onRemoteConfigChange, StartRemoteConfigSync } from "./utils/remoteConfig.ts";
 
 function bindDefault<T>(store: { get: () => T; listen: (listener: (value: T) => void) => () => void }, assign: (value: T) => void) {
   assign(store.get());
@@ -308,6 +315,14 @@ async function main() {
   $fromRelease.set(release);
   $fromVersion.set(spicyLyricsVersion);
   void initSession();
+  onRemoteConfigChange(ClientCheckNudge);
+  ClientCheckNudge();
+  Global.Event.listen("clientcheck:passed", () => {
+    const uri = SpotifyPlayer.GetUri();
+    if (uri && IsClientCheckRecheck(uri)) {
+      void fetchLyrics(uri, { keepCurrentLyricsVisible: true }).then(result => ApplyLyricsIfCurrent(uri, result));
+    }
+  });
   StartExperimentOverridesSync();
 
   LoadFonts();
@@ -525,6 +540,24 @@ async function main() {
     document.querySelector<HTMLElement>("#SpicyLyrics_ExternalCinemaButton")?.classList.toggle("disabled", !externalCinemaLyricsAllowed);
   };
 
+  const openLyricsPage = (cinema = false) => {
+    Session.Navigate({ pathname: "/SpicyLyrics" });
+    if (cinema) openFullscreenOncePageMounts(true);
+  };
+  const bindShortcutDocument = (doc: Document) => bindLyricsShortcuts(doc, () => {
+    if (PageView.IsOpened && !IsCardMode) {
+      void CloseLyricsPage();
+      return true;
+    }
+    if (doc !== document || (SpotifyPlayer.GetContentType() !== "track" && !SpotifyPlayer.IsDJ())) return false;
+    openLyricsPage();
+    return true;
+  });
+  bindShortcutDocument(document);
+  Global.Event.listen("page:open", () => {
+    if (PageContainer) bindShortcutDocument(PageContainer.ownerDocument);
+  });
+
   if (SpotifyPlayer.Playbar?.Button) {
     ButtonList = [
       {
@@ -533,21 +566,8 @@ async function main() {
           "Spicy Lyrics",
           Icons.LyricsPage,
           (self) => {
-            if (!self.active) {
-              /* const isNewFullscreen = document.querySelector<HTMLElement>(".QdB2YtfEq0ks5O4QbtwX .WRGTOibB8qNEkgPNtMxq");
-                if (isNewFullscreen) {
-                  PageView.Open();
-                  self.active = true;
-                } else  */
-              Session.Navigate({ pathname: "/SpicyLyrics" });
-              if (Global.Saves.shift_key_pressed) {
-                openFullscreenOncePageMounts(true);
-              }
-              //}
-            } else {
-              Session.GoBack();
-              //}
-            }
+            if (self.active) void CloseLyricsPage();
+            else openLyricsPage(Boolean(Global.Saves.shift_key_pressed));
           },
           false,
           false
@@ -1117,10 +1137,10 @@ async function main() {
     let lastBackgroundCover = "";
     async function onSongChange(event: any) {
       songChangeSeen = true;
-      ClientCheckYield();
       const expectedUri = event?.data?.item?.uri ?? SpotifyPlayer.GetUri();
       await waitForVisibleLyrics();
       if (expectedUri !== SpotifyPlayer.GetUri()) return;
+      ClientCheckYield(expectedUri);
       beginSceneTrackChange(PageContainer, SpotifyPlayer.GetUri());
       lastBackgroundCover = SpotifyPlayer.GetCover("large") ?? "";
       playbackLogger.debug("Song change pipeline");
@@ -1512,6 +1532,7 @@ async function main() {
 
   initNPVLyrics();
   initSubtitleBar();
+  initSeekLyricsPreview();
   initCoverTheme();
   initNextLyricsPrefetch();
   initSyncedTrackBadges(id => LyricsStore.GetItem(id));

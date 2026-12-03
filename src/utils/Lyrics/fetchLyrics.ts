@@ -1,4 +1,5 @@
 import { nextLyricsCache } from "./PrefetchedLyrics.ts";
+import { ClientCheckFetchDone, ClientCheckNudge, IsClientCheckRecheck } from "../ClientCheck/index.ts";
 import type { QueryStats } from "../API/Query.ts";
 import { hasVisibleLyricsWindow, observeLyricsVisibility } from "../WindowActivity.ts";
 import { checkRequest } from "./RequestAbort.ts";
@@ -12,7 +13,7 @@ import { IsEmptyLyrics } from "./EmptyLines.ts";
 import Logger from "../Logger.ts";
 import { LocalLyricsManager } from "./manager/index.ts";
 import { GetExpireStore } from "../../modules/Store.ts";
-import { fetchLyricsFromProviders } from "./ExternalSources.ts";
+import { fetchLyricsFromProviders, getLyricsTypeScore } from "./ExternalSources.ts";
 import {
   normalizeLyricsSourceOrder,
   type LyricsSourceProviderId,
@@ -35,7 +36,8 @@ export const LyricsStore = GetExpireStore<any>("SpicyLyrics_LyricsStore_g2", 6, 
 }, isDev as true);
 
 export const SessionTTMLStore = new Map<string, any>();
-const LYRICS_SOURCE_CACHE_VERSION = 4;
+const LYRICS_SOURCE_CACHE_VERSION = 5;
+const FALLBACK_RECHECK_MS = 15 * 60 * 1000;
 const controllers = new Set<AbortController>();
 let pendingVisibility: { uri: string; resolve: (value: boolean) => void; promise: Promise<boolean> } | undefined;
 function waitForLyricsActivity(uri: string): Promise<boolean> {
@@ -104,9 +106,13 @@ export function getActiveLyricsSourceOrder(): LyricsSourceProviderId[] {
 }
 
 export function getLyricsSourceCacheSignature(): string {
+  return lyricsSourceCacheSignature(LYRICS_SOURCE_CACHE_VERSION);
+}
+
+function lyricsSourceCacheSignature(version: number): string {
   return JSON.stringify({
-    version: LYRICS_SOURCE_CACHE_VERSION,
-    writtenRomaji: JapaneseRomajiIsCurrent({ Language: "jpn", JapaneseRomaji: "written2" }),
+    version,
+    writtenRomaji: JapaneseRomajiIsCurrent({ Language: "jpn", JapaneseRomaji: "written4" }),
     order: normalizeLyricsSourceOrder(Defaults.LyricsSourceOrder),
     disabled: Defaults.DisabledLyricsSourceIds,
     ignoreMusixmatchWordSync: Defaults.IgnoreMusixmatchWordSync,
@@ -122,11 +128,12 @@ function isProviderFetchedLyricsCache(data: any): boolean {
   );
 }
 
-function attachLyricsSourceCacheMetadata(lyrics: any): any {
+function attachLyricsSourceCacheMetadata(lyrics: any, verified: boolean): any {
   if (!isProviderFetchedLyricsCache(lyrics)) return lyrics;
   return {
     ...lyrics,
     LyricsSourceCacheSignature: getLyricsSourceCacheSignature(),
+    LyricsFetchedAt: verified ? Date.now() : undefined,
   };
 }
 /** Which stage last served lyrics, for the bug report: a cached copy is the usual suspect. */
@@ -178,8 +185,18 @@ let latestRequestedUri: string | null = null;
 
 function isLyricsCacheCompatible(data: any): boolean {
   if (!JapaneseRomajiIsCurrent(data)) return false;
-  if (!isProviderFetchedLyricsCache(data)) return true;
-  return JapaneseRomajiIsCurrent(data) && data.LyricsSourceCacheSignature === getLyricsSourceCacheSignature();
+  if (data?.fromLocal || data?.temporaryUpload || !isProviderFetchedLyricsCache(data)) return true;
+  return data.LyricsSourceCacheSignature === getLyricsSourceCacheSignature();
+}
+
+function canUsePreviousSync(data: any): boolean {
+  return getLyricsTypeScore(data) >= 2 && data.LyricsSourceCacheSignature === lyricsSourceCacheSignature(4);
+}
+
+function needsFallbackRecheck(data: any): boolean {
+  if (!navigator.onLine || data.fromLocal || data.temporaryUpload || data.Type === "Syllable") return false;
+  const age = Date.now() - data.LyricsFetchedAt;
+  return !Number.isFinite(age) || age < 0 || age >= FALLBACK_RECHECK_MS;
 }
 
 function setRomanizationClass(hasTransliterations: boolean | undefined): void {
@@ -251,10 +268,12 @@ export default async function fetchLyrics(
     if (!(await waitForLyricsActivity(uri))) return null;
     return fetchLyrics(uri, options);
   } finally {
+    if (!controller.signal.aborted) ClientCheckNudge();
     controllers.delete(controller);
     if (inFlightLyricsFetches.get(fetchKey) === promise) {
       inFlightLyricsFetches.delete(fetchKey);
     }
+    if (!controller.signal.aborted) ClientCheckFetchDone(uri);
   }
 }
 
@@ -319,6 +338,8 @@ async function fetchLyricsInternal(
 
   // Check if there's already data in localStorage
   const savedLyricsData = $currentLyricsData.get();
+  const recheckProviders = IsClientCheckRecheck(uri);
+  let oldFallback: Record<string, any> | undefined;
 
   // Dev builds always refetch, except for an upload that nothing could refetch.
   if (savedLyricsData && (!isDev || HoldsTemporaryUpload(uri))) {
@@ -327,10 +348,15 @@ async function fetchLyricsInternal(
         const lyricsData = JSON.parse(savedLyricsData);
         // Return the stored lyrics if the ID matches the track ID
         if ((lyricsData?.id === trackId || lyricsData?.uri === uri) && isLyricsCacheCompatible(lyricsData)) {
-          const preparedLyrics = await prepareLyricsForPresentation(lyricsData, options.signal);
-          if (!GetLyricsAnswer(uri)) lastAnswer = { uri, from: "already loaded" };
-          await presentLyrics(uri, preparedLyrics);
-          return [preparedLyrics, 200];
+          if (!needsFallbackRecheck(lyricsData) && (!recheckProviders || lyricsData.fromLocal || lyricsData.temporaryUpload)) {
+            const preparedLyrics = await prepareLyricsForPresentation(lyricsData, options.signal);
+            if (!GetLyricsAnswer(uri)) lastAnswer = { uri, from: "already loaded" };
+            await presentLyrics(uri, preparedLyrics);
+            return [preparedLyrics, 200];
+          }
+          oldFallback = lyricsData;
+        } else if ((lyricsData?.id === trackId || lyricsData?.uri === uri) && canUsePreviousSync(lyricsData)) {
+          oldFallback = lyricsData;
         }
       }
     } catch (error) {
@@ -370,31 +396,32 @@ async function fetchLyricsInternal(
       const lyricsFromCache = await LyricsStore.GetItem(trackId);
       checkRequest(options.signal);
       if (lyricsFromCache) {
-        if (lyricsFromCache.Value === "NO_LYRICS") {
-          finishFetching(uri);
-          HideLoaderContainer(uri);
-          noteFailure(uri, "lyrics cache");
-          return ["lyrics-not-found", 404];
+        if (lyricsFromCache.Value !== "NO_LYRICS" && isLyricsCacheCompatible(lyricsFromCache)) {
+          const wouldDowngrade = getLyricsTypeScore(oldFallback) > getLyricsTypeScore(lyricsFromCache);
+          if (!wouldDowngrade && !recheckProviders && !needsFallbackRecheck(lyricsFromCache)) {
+            lastAnswer = { uri, from: "cache", startedAt: cacheReadStartedAt, readyAt: performance.now() };
+            return await presentStoredLyrics(uri, { ...lyricsFromCache, fromCache: true }, options.signal);
+          }
+          if (!wouldDowngrade) oldFallback = lyricsFromCache;
+        } else if (canUsePreviousSync(lyricsFromCache) && getLyricsTypeScore(lyricsFromCache) > getLyricsTypeScore(oldFallback)) {
+          oldFallback = lyricsFromCache;
         }
-        if (isLyricsCacheCompatible(lyricsFromCache)) {
-          lastAnswer = { uri, from: "cache", startedAt: cacheReadStartedAt, readyAt: performance.now() };
-          return await presentStoredLyrics(uri, { ...lyricsFromCache, fromCache: true }, options.signal);
-        }
-        void LyricsStore.RemoveItem(trackId).catch(() => {});
       }
     } catch (error) {
       checkRequest(options.signal);
       lyricsCacheLogger.error("Error parsing cache entry", error);
       await LyricsStore.RemoveItem(trackId).catch(() => {});
-      noteFailure(uri, "lyrics cache", error);
-      finishFetching(uri);
-      HideLoaderContainer(uri);
-      return ["unknown-error", 0];
     }
   }
 
+  const presentFallback = () => {
+    if (!oldFallback) return null;
+    lastAnswer = { uri, from: "cache" };
+    return presentStoredLyrics(uri, { ...oldFallback, fromCache: true }, options.signal);
+  };
 
   if (!navigator.onLine) {
+    if (oldFallback) return presentFallback();
     finishFetching(uri);
     HideLoaderContainer(uri);
     return ["offline", 400];
@@ -403,7 +430,8 @@ async function fetchLyricsInternal(
   try {
     if (!isCurrentTrack(uri) || !(await backOffIfSwitchingFast()) || !isCurrentTrack(uri)) return null;
     const startedAt = performance.now();
-    const prefetched = await nextLyricsCache.take(uri,getLyricsSourceCacheSignature());
+    const staged = await nextLyricsCache.take(uri, getLyricsSourceCacheSignature());
+    const prefetched = recheckProviders || (oldFallback && staged?.lyrics?.Type !== "Syllable") ? null : staged;
     checkRequest(options.signal);
     if(!isCurrentTrack(uri))return null;
     const providerResult = prefetched ?? await fetchLyricsFromProviders(
@@ -413,6 +441,7 @@ async function fetchLyricsInternal(
     );
     checkRequest(options.signal);
     if (!isCurrentTrack(uri)) return null;
+    if (!providerResult?.lyrics && oldFallback) return presentFallback();
     if (providerResult?.status === 503) {
       finishFetching(uri);
       LyricsQueueRetry.HandleQueued(uri);
@@ -431,6 +460,7 @@ async function fetchLyricsInternal(
     checkRequest(options.signal);
 
     if (IsEmptyLyrics(lyrics)) {
+      if (oldFallback) return presentFallback();
       lyricsLogger.warn("Lyrics payload had no renderable lines after pruning");
       noteFailure(uri, "API", "no renderable lines after pruning");
       HideLoaderContainer(uri);
@@ -438,7 +468,17 @@ async function fetchLyricsInternal(
       return ["lyrics-not-found", 404];
     }
 
-    const lyricsWithId = attachLyricsSourceCacheMetadata({ ...lyrics, id: trackId });
+    if (oldFallback && getLyricsTypeScore(oldFallback) > getLyricsTypeScore(lyrics)) {
+      if (!providerResult?.retryOnPlayback && isLyricsCacheCompatible(oldFallback)) {
+        oldFallback = { ...oldFallback, LyricsFetchedAt: Date.now() };
+        await LyricsStore?.SetItem(trackId, oldFallback).catch(() => {});
+        checkRequest(options.signal);
+      }
+      return presentFallback();
+    }
+
+    const canCacheLyrics = romanizedInFull && !providerResult?.retryOnPlayback;
+    const lyricsWithId = attachLyricsSourceCacheMetadata({ ...lyrics, id: trackId }, !providerResult?.retryOnPlayback);
     if (isCurrentTrack(uri)) {
       const stats = prefetched ? undefined : providerResult?.stats;
       lastAnswer = {
@@ -454,7 +494,7 @@ async function fetchLyricsInternal(
     // has skipped on, the next play of this track gets a cache hit. Lyrics whose
     // romanization was cut short (the Japanese dictionary still loading, say)
     // aren't cached, so the next play romanizes them in full.
-    if (LyricsStore && romanizedInFull) {
+    if (LyricsStore && canCacheLyrics) {
       try {
         await LyricsStore.SetItem(trackId, lyricsWithId);
       } catch (error) {
@@ -467,6 +507,7 @@ async function fetchLyricsInternal(
   } catch (error) {
     checkRequest(options.signal);
     lyricsLogger.error("Error fetching lyrics", error);
+    if (oldFallback) return presentFallback();
     noteFailure(uri, "API", error);
     finishFetching(uri);
     HideLoaderContainer(uri);
@@ -477,6 +518,31 @@ async function fetchLyricsInternal(
 /**
  * Clear the lyrics container content
  */
+export async function loadLyricsForSeekPreview(uri: string, signal: AbortSignal): Promise<unknown> {
+  const songKey = getSongKey(uri);
+  const local = SessionTTMLStore.get(songKey) ?? await LocalLyricsManager.get(uri, SpotifyPlayer.GetDuration());
+  checkRequest(signal);
+  if (local) return local;
+  if (!/^spotify:track:[A-Za-z0-9]+$/.test(uri)) return null;
+
+  const pending = inFlightLyricsFetches.get(songKey);
+  if (pending) {
+    const result = await pending;
+    checkRequest(signal);
+    return result?.[1] === 200 ? result[0] : null;
+  }
+  const cached = await LyricsStore?.GetItem(songKey).catch(() => undefined);
+  checkRequest(signal);
+  if (cached && cached.Value !== "NO_LYRICS" && isLyricsCacheCompatible(cached)) return cached;
+  if (!navigator.onLine || !isCurrentTrack(uri)) return canUsePreviousSync(cached) ? cached : null;
+
+  // Previewing a position must not apply lyrics to a page or open an interactive check.
+  const result = await fetchLyricsFromProviders(uri, getActiveLyricsSourceOrder(), { signal });
+  checkRequest(signal);
+  return canUsePreviousSync(cached) && getLyricsTypeScore(cached) > getLyricsTypeScore(result?.lyrics)
+    ? cached : result?.lyrics ?? null;
+}
+
 export function ClearLyricsPageContainer(): void {
   const lyricsContent = PageContainer?.querySelector<HTMLElement>(
     ".LyricsContainer .LyricsContent"

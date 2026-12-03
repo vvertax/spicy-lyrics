@@ -1,3 +1,8 @@
+import "../components/DynamicBG/Seasonal/WinterSnow.ts";
+import "../components/DynamicBG/Seasonal/WinterPage.ts";
+import { RefreshRemoteConfig } from "../utils/remoteConfig.ts";
+import { initSeekLyricsPreview } from "../components/Utils/SeekLyricsPreview.ts";
+import { bindLyricsShortcuts } from "../utils/LyricsShortcuts.ts";
 import Fullscreen from "../components/Utils/Fullscreen.ts";
 import {IsPIP} from "./adapters/PopupLyrics.ts";
 import {EnableCompactMode,DisableCompactMode}from "../components/Utils/CompactMode.ts";
@@ -73,6 +78,13 @@ state.onTrack=()=>{beginSceneTrackChange(PageContainer,uri());Global.Event.evoke
 window.addEventListener('preview:language',(event:any)=>{if(['ru','en'].includes(event.detail))stores.$uiLanguage.set(event.detail);});
 window.addEventListener('preview:feature',(event:any)=>void feature(event.detail));
 if(IsPIP){stage.classList.add('spicy-pip-wrapper');document.documentElement.dataset.popupPreview='true';}
+initSeekLyricsPreview();
+bindLyricsShortcuts(document, () => {
+  if (PageView.IsOpened) void PageView.Destroy();
+  else void showLyrics();
+  return true;
+});
+if (new URL(location.href).searchParams.has("winter")) await RefreshRemoteConfig();
 await PageView.Open(stage);OpenNowBar(true);fitPreview();
 if(IsPIP){await Fullscreen.Open(true,false);EnableCompactMode();}initSubtitleBar();initCoverTheme();initNextLyricsPrefetch();updatePlayer();
 onAnimationFrame(()=>{updatePlayer();if(state.playing&&position()>=track().duration){if(state.loop==='track')seek(0);else next();}if(ScrollSimplebar)ScrollToActiveLine(ScrollSimplebar);});

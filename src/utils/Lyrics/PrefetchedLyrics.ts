@@ -14,7 +14,7 @@ export class NextLyricsCache {
   plan(track:TrackLyricsInfo|null,signature:string,load:(track:TrackLyricsInfo,signal:AbortSignal)=>Promise<ExternalLyricsResult|null>){
     if(this.slot?.uri===track?.uri&&this.slot?.signature===signature)return;
     this.cancel();if(!track)return;const controller=new AbortController();
-    const promise=Promise.resolve().then(()=>{if(controller.signal.aborted)return null;return load(track,controller.signal);}).then(value=>!controller.signal.aborted&&value?.status===200&&value.lyrics?value:null).catch(()=>null);
+    const promise=Promise.resolve().then(()=>{if(controller.signal.aborted)return null;return load(track,controller.signal);}).then(value=>!controller.signal.aborted&&value?.status===200&&value.lyrics&&!value.retryOnPlayback?value:null).catch(()=>null);
     this.slot={uri:track.uri,signature,controller,promise};
   }
   async take(uri:string,signature:string){const slot=this.slot;if(!slot||slot.uri!==uri||slot.signature!==signature)return null;const value=await slot.promise;return slot.controller.signal.aborted||!value?null:structuredClone(value);}

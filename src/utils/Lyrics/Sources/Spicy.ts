@@ -1,5 +1,4 @@
 import { checkRequest, abortable } from "../RequestAbort.ts";
-import { isCurrentTrack } from "./Track.ts";
 import Platform from "../../../components/Global/Platform.ts";
 import { Query } from "../../API/Query.ts";
 import { SLObjPack } from "../../objpack.ts";
@@ -15,7 +14,7 @@ export async function fetchSpicyLyricsRaw(trackId: string, signal?: AbortSignal,
   try {
     const checkFrom = performance.now();
     const checkHeaders = verificationUri
-      ? await abortable(WaitForClientCheck(() => signal?.aborted === true || !isCurrentTrack(verificationUri)), signal)
+      ? await abortable(WaitForClientCheck(verificationUri), signal)
       : {};
     const startedAt = performance.now();
     const check = verificationUri
@@ -60,11 +59,14 @@ export async function fetchSpicyLyricsRaw(trackId: string, signal?: AbortSignal,
     const lyricsQuery = response.result;
     if (lyricsQuery?.clientValidationState === 0) {
       if (verificationUri) NoteClientCheckDenied(verificationUri, checkHeaders);
-      return null;
+      return { lyrics: null, status: 403, retryOnPlayback: true };
     }
     if (verificationUri && lyricsQuery) NoteClientCheckCleared(verificationUri);
     if (lyricsQuery?.httpStatus === 503) return { lyrics: null, status: 503 };
 
+    if (lyricsQuery && (lyricsQuery.httpStatus === 429 || lyricsQuery.httpStatus >= 500)) {
+      return { lyrics: null, status: lyricsQuery.httpStatus, retryOnPlayback: true };
+    }
     if (!lyricsQuery || lyricsQuery.httpStatus !== 200) {
       return null;
     }
@@ -100,7 +102,7 @@ export async function fetchSpicyLyricsRaw(trackId: string, signal?: AbortSignal,
   } catch (error) {
     checkRequest(signal);
     console.error("Failed to fetch lyrics from Spicy Lyrics provider:", error);
-    return null;
+    return { lyrics: null, status: 0, retryOnPlayback: true };
   }
 }
 
@@ -109,7 +111,7 @@ export async function fetchSpicyLyrics(
 ): Promise<ExternalLyricsResult | null> {
   const raw = await rawPromise;
   if (!raw) return null;
-  if (raw.status === 503) return raw;
+  if (raw.status === 503 || raw.retryOnPlayback) return raw;
   // Community-only: source must be "spl"
   if (raw.lyrics?.source !== "spl") return null;
   return raw;
@@ -120,7 +122,7 @@ export async function fetchAppleMusicLyrics(
 ): Promise<ExternalLyricsResult | null> {
   const raw = await rawPromise;
   if (!raw) return null;
-  if (raw.status === 503) return raw;
+  if (raw.status === 503 || raw.retryOnPlayback) return raw;
   // Apple Music only: source must be "aml"
   if (raw.lyrics?.source !== "aml") return null;
   return raw;
