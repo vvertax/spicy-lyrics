@@ -5,6 +5,7 @@ import { useStore } from "@nanostores/react";
 import React, { useEffect, useState } from "react";
 import Session from "../../Global/Session.ts";
 import { $spicyLyricsVersion } from "../../../utils/stores.ts";
+import { LYRICS_INCIDENT_TITLE, openLyricsStatus } from "../../../utils/LyricsServiceStatus.ts";
 
 const LINKS = [
   { label: "Website", url: "https://spicylyrics.org" },
@@ -49,6 +50,10 @@ export default function Footer() {
       </div>
       <span className="sl-sp-about-build"><span>Update channel</span> · <span className="sl-sp-about-build-value" data-i18n-ignore>{selectedChannel().name}</span></span>
     </div>
+    <button type="button" className="sl-sp-about-link sl-sp-about-incident" onClick={openLyricsStatus}>
+      <span className="sl-sp-about-status--outdated" aria-hidden="true">●</span>
+      <span>Service status</span><span aria-hidden="true">·</span><span>{LYRICS_INCIDENT_TITLE}</span><ExternalArrow />
+    </button>
     <div className="sl-sp-about-links">
       {LINKS.map(({ label, url, brand }) => <button key={label} type="button" className={`sl-sp-about-link${brand ? " sl-sp-about-link--brand" : ""}`} style={brand ? ({ "--brand": brand } as React.CSSProperties) : undefined} onClick={() => window.open(url, "_blank")}><span>{label}</span><ExternalArrow /></button>)}
     </div>

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1
+
+- Add a temporary notice for online lyrics loading issues and a service status link in About.
+
 ## 1.15.0
 
 - Port winter snow, frost and music-reactive effects from Spicy Lyrics 6.6.0.
